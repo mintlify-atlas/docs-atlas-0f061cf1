@@ -1,0 +1,203 @@
+---
+title: "Profile Setup"
+description: "Set up and customize your Novaleo profile"
+---
+
+After creating your account, Novaleo guides you through a five-step onboarding wizard at `/profile-setup` to complete your profile before entering the platform. You can also update your profile at any time from your profile page.
+
+## Completing initial profile setup
+
+The onboarding wizard collects your school, role, class/graduation details, subjects, and bio. Steps 4 and 5 (subjects and bio) are optional and can be skipped.
+
+<Steps>
+  <Step title="Select your school">
+    Choose your school from the dropdown. Options are fetched from `GET /api/auth/schools` and display the school name, city, and country. This field is required.
+  </Step>
+
+  <Step title="Choose your role">
+    Select the role that best describes you.
+
+    | Role         | Description                                      |
+    | ------------ | ------------------------------------------------ |
+    | `student`    | Currently enrolled in school or university       |
+    | `teacher`    | Teaching at an educational institution           |
+    | `ex-student` | Graduated from school or university              |
+
+    Selecting a role determines the fields shown in the next step — teachers skip the class step and proceed to subject selection.
+  </Step>
+
+  <Step title="Add class or graduation details">
+    This step adapts to your role.
+
+    - **Student** — Enter your current class or year (e.g., `12th Grade`, `3rd Year`). Required, max 45 characters.
+    - **Teacher** — Optionally enter your department or subject area (e.g., `Mathematics Department`). Then select at least one subject you teach from the list.
+    - **Alumni** — Enter your graduation year or class name (e.g., `2022` or `Class of '22`). Required, stored as "Class of YYYY".
+    - **Guest** — This step is skipped entirely.
+  </Step>
+
+  <Step title="Select subjects of interest">
+    Pick subjects you are studying or interested in from the list. This step is optional and can be skipped. Teachers skip it since they selected subjects in the previous step.
+  </Step>
+
+  <Step title="Write a bio">
+    Add a short bio (max 500 characters) to tell others about your academic interests and goals. This step is optional.
+
+    Once you submit or skip, `POST /api/auth/register-complete` is called with your complete profile data, your account is created, and you are redirected to the main platform.
+  </Step>
+</Steps>
+
+## Profile capabilities
+
+<CardGroup cols={2}>
+  <Card title="View a profile" icon="user">
+    Fetch any user's public profile by username or numeric ID. Includes follower/following counts, post count, school details, subjects, and bio.
+  </Card>
+  <Card title="Edit your profile" icon="pencil">
+    Update your name, bio, school, class, subjects, and upload a new avatar or banner image via a multipart form request.
+  </Card>
+  <Card title="Follow users" icon="user-plus">
+    Follow or unfollow any user. Mutual follows create a "friends" relationship. The followed user receives a real-time notification.
+  </Card>
+  <Card title="Saved posts" icon="bookmark">
+    Retrieve the list of posts you have bookmarked, ordered by when you saved them.
+  </Card>
+</CardGroup>
+
+## Viewing a profile
+
+<CodeGroup>
+
+```javascript By username
+const response = await fetch('/api/profile/user/janedoe');
+const { data } = await response.json();
+```
+
+```javascript By user ID
+const response = await fetch('/api/profile/42');
+const { data } = await response.json();
+// Pass ?currentUserId=<id> to get follow relationship status
+```
+
+</CodeGroup>
+
+The response `data` object includes:
+
+| Field         | Description                                              |
+| ------------- | -------------------------------------------------------- |
+| `id`          | Numeric user ID                                          |
+| `name`        | First name                                               |
+| `surname`     | Last name                                                |
+| `username`    | Unique username (lowercase)                              |
+| `avatar_url`  | Path to avatar image, e.g. `/uploads/<filename>`         |
+| `banner_url`  | Path to banner image (username lookup only)              |
+| `bio`         | Profile bio text                                         |
+| `role`        | `student`, `teacher`, or `ex-student`                    |
+| `class`       | Class/year string or "Class of YYYY" for alumni          |
+| `subjects`    | Array of subject name strings                            |
+| `school`      | Object with `id`, `name`, `city`, `country`              |
+| `stats`       | Object with `posts`, `followers`, `following` counts     |
+| `isFollowing` | Whether the requesting user follows this profile (ID lookup only) |
+| `isFollower`  | Whether this profile follows the requesting user (ID lookup only) |
+| `isFriend`    | `true` when both users follow each other (ID lookup only) |
+| `joinDate`    | Account creation timestamp                               |
+
+## Updating your profile
+
+Send a `PUT` request to `/api/profile/user/:username` using `multipart/form-data`. All fields are optional — only the fields you include are updated.
+
+```javascript
+const formData = new FormData();
+formData.append('name', 'Jane');
+formData.append('bio', 'Updated bio text.');
+formData.append('avatar', avatarFileInput.files[0]);   // optional file
+formData.append('banner', bannerFileInput.files[0]);   // optional file
+
+const token = localStorage.getItem('token');
+const response = await fetch('/api/profile/user/janedoe', {
+  method: 'PUT',
+  headers: { 'Authorization': `Bearer ${token}` },
+  body: formData
+});
+```
+
+To remove an existing avatar or banner without uploading a replacement, pass the string `"true"` for `remove_avatar` or `remove_banner`.
+
+```javascript
+formData.append('remove_avatar', 'true');
+```
+
+<Note>
+  Avatar and banner uploads accept JPEG, PNG, GIF, and WebP images. Files are first validated against their magic bytes, then scanned by ClamAV in the background. Infected files are automatically deleted and you receive a real-time notification via the socket connection.
+</Note>
+
+### Updatable fields
+
+| Field          | Type     | Description                                      |
+| -------------- | -------- | ------------------------------------------------ |
+| `name`         | string   | First name, max 100 characters                   |
+| `surname`      | string   | Last name, max 100 characters                    |
+| `bio`          | string   | Profile bio                                      |
+| `school_id`    | number   | School ID from `GET /api/auth/schools`           |
+| `class`        | string   | Class/year string, max 45 characters             |
+| `subjects`     | array    | List of subject name strings                     |
+| `avatar`       | file     | Avatar image file (multipart)                    |
+| `banner`       | file     | Banner image file (multipart)                    |
+| `remove_avatar`| string   | Pass `"true"` to clear the current avatar        |
+| `remove_banner`| string   | Pass `"true"` to clear the current banner        |
+
+## Searching users
+
+Use `GET /api/profile/search?q=<query>` to find users by name, surname, or username. Returns up to 20 results.
+
+```javascript
+const token = localStorage.getItem('token');
+const currentUserId = 42;
+
+const response = await fetch(
+  `/api/profile/search?q=jane&currentUserId=${currentUserId}`,
+  { headers: { 'Authorization': `Bearer ${token}` } }
+);
+const { data } = await response.json();
+// data: [{ id, name, surname, username, avatar_url, role, isFollowing, isFollower, isFriend }]
+```
+
+## Following and unfollowing
+
+<CodeGroup>
+
+```javascript Follow a user
+const response = await fetch('/api/profile/99/follow', {
+  method: 'POST',
+  headers: {
+    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ currentUserId: 42 })
+});
+// { success: true, data: { userId, isFollowing: true, followersCount } }
+```
+
+```javascript Unfollow a user
+const response = await fetch('/api/profile/99/follow', {
+  method: 'DELETE',
+  headers: {
+    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({ currentUserId: 42 })
+});
+// { success: true, data: { userId, isFollowing: false, followersCount } }
+```
+
+</CodeGroup>
+
+## Viewing saved posts
+
+```javascript
+const response = await fetch(`/api/profile/${userId}/saved-posts`, {
+  headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
+});
+const { posts } = await response.json();
+```
+
+Posts are ordered by the time they were saved (newest first) and include full post data, like counts, comment counts, and any attachments.

@@ -1,0 +1,254 @@
+---
+title: "Real-Time Events"
+description: "Socket.IO events for live messaging and notifications"
+---
+
+Novaleo uses [Socket.IO](https://socket.io) for real-time communication. The same server that handles REST requests also manages the Socket.IO connection — no separate URL is needed.
+
+## Connection
+
+Connect to the server at the same base URL used for REST requests. Prefer the `websocket` transport; `polling` is used as a fallback.
+
+<CodeGroup>
+
+```javascript socket.io-client
+import { io } from 'socket.io-client';
+
+const socket = io('http://localhost:5000', {
+  transports: ['websocket', 'polling'],
+  withCredentials: true,
+});
+
+socket.on('connect', () => {
+  console.log('Connected:', socket.id);
+});
+
+socket.on('disconnect', () => {
+  console.log('Disconnected');
+});
+```
+
+</CodeGroup>
+
+**Transport settings**
+
+| Setting | Value |
+|---------|-------|
+| Preferred transport | `websocket` |
+| Fallback transport | `polling` |
+| Upgrade allowed | `true` |
+| Ping interval | 25 000 ms |
+| Ping timeout | 20 000 ms |
+
+<Note>
+  Rooms are used to target real-time events to specific users and groups. A personal room is created per user ID for notifications and direct messages, and a separate room is created per group ID for group chat messages. You must join the relevant room(s) after connecting to receive events.
+</Note>
+
+## CORS
+
+Socket.IO uses the same origin rules as the REST API. See the [API Overview](/api/overview#cors) for the full list of allowed origins.
+
+---
+
+## Events
+
+<Tabs>
+  <Tab title="Client events">
+
+These are events you **emit** from the client to the server.
+
+### `register_user`
+
+Join your personal notification room. Call this immediately after login so that the server can push direct messages and notifications to you.
+
+```javascript
+socket.emit('register_user', userId);
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `userId` | `string \| number` | Your authenticated user ID |
+
+---
+
+### `join_group`
+
+Join a group's chat room to receive live group messages. Call this whenever the user opens a group conversation.
+
+```javascript
+socket.emit('join_group', groupId);
+```
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `groupId` | `string \| number` | The ID of the group to join |
+
+  </Tab>
+  <Tab title="Server events">
+
+These are events you **listen for** on the client. The server emits them to the appropriate room when activity occurs.
+
+### `receive_message`
+
+Emitted to both the sender's and recipient's personal rooms when a direct message is sent successfully.
+
+```javascript
+socket.on('receive_message', (message) => {
+  // message: { id, senderId, text, time, timestamp, recipientId,
+  //            senderName, sender_username, sender_avatar_url,
+  //            latitude, longitude, location_name, reply_to, attachments }
+  console.log('Direct message received:', message);
+});
+```
+
+---
+
+### `message_deleted`
+
+Emitted to both sender and recipient rooms when a direct message is soft-deleted.
+
+```javascript
+socket.on('message_deleted', ({ messageId }) => {
+  console.log('Message deleted:', messageId);
+});
+```
+
+---
+
+### `message_edited`
+
+Emitted to both sender and recipient rooms when a direct message is edited.
+
+```javascript
+socket.on('message_edited', ({ messageId, text, edited_at, edited_time }) => {
+  console.log('Message edited:', messageId);
+});
+```
+
+---
+
+### `group_message`
+
+Emitted to the group room (joined via `join_group`) when a new group message is sent.
+
+```javascript
+socket.on('group_message', (message) => {
+  // message: { id, text, channel_id, group_id, user_id, name, surname,
+  //            username, avatar_url, reply_to, attachments, time, timestamp }
+  console.log('Group message received:', message);
+});
+```
+
+---
+
+### `group_message_deleted`
+
+Emitted to the group room when a group message is deleted.
+
+```javascript
+socket.on('group_message_deleted', ({ messageId, groupId }) => {});
+```
+
+---
+
+### `group_message_edited`
+
+Emitted to the group room when a group message is edited.
+
+```javascript
+socket.on('group_message_edited', ({ messageId, groupId, text, edited_at, edited_time }) => {});
+```
+
+---
+
+### `notification_created`
+
+Emitted to a user's personal room when a new notification is created (like, comment, follow, mention, group message, group event).
+
+```javascript
+socket.on('notification_created', (notification) => {
+  // notification: { id, type, title, preview, senderName, senderUsername,
+  //                 senderAvatarUrl, userId, postId, groupId, isRead, timestamp }
+  console.log('New notification:', notification);
+});
+```
+
+---
+
+### `notification_removed`
+
+Emitted to a user's personal room when a notification is removed (e.g. when a like or follow is undone).
+
+```javascript
+socket.on('notification_removed', ({ id }) => {
+  console.log('Notification removed:', id);
+});
+```
+
+---
+
+### `group_event_created` / `group_event_deleted` / `group_event_rsvp_updated`
+
+Emitted to the group room for group event lifecycle updates.
+
+```javascript
+socket.on('group_event_created', (event) => { /* ... */ });
+socket.on('group_event_deleted', ({ eventId, groupId }) => { /* ... */ });
+socket.on('group_event_rsvp_updated', ({ eventId, groupId, going_count }) => { /* ... */ });
+```
+
+---
+
+### `group_channel_created`
+
+Emitted to the group room when an admin or moderator creates a new channel.
+
+```javascript
+socket.on('group_channel_created', ({ group_id, channel }) => { /* ... */ });
+```
+
+  </Tab>
+</Tabs>
+
+---
+
+## Full example
+
+<CodeGroup>
+
+```javascript Full client setup
+import { io } from 'socket.io-client';
+
+const socket = io('http://localhost:5000', {
+  transports: ['websocket', 'polling'],
+  withCredentials: true,
+});
+
+// After login, register your user ID to receive DMs and notifications
+socket.emit('register_user', userId);
+
+// When viewing a group, join its room to receive group messages and events
+socket.emit('join_group', groupId);
+
+// Listen for incoming direct messages
+socket.on('receive_message', (message) => {
+  console.log('Direct message received:', message);
+});
+
+// Listen for incoming group messages
+socket.on('group_message', (message) => {
+  console.log('Group message received:', message);
+});
+
+// Listen for new notifications (likes, comments, follows, mentions, etc.)
+socket.on('notification_created', (notification) => {
+  console.log('New notification:', notification);
+});
+
+// Listen for notification removal (e.g. unlike, unfollow)
+socket.on('notification_removed', ({ id }) => {
+  console.log('Notification removed:', id);
+});
+```
+
+</CodeGroup>

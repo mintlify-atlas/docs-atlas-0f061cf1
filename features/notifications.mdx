@@ -1,0 +1,63 @@
+---
+title: "Notifications"
+description: "Real-time notifications for likes, comments, follows, and messages"
+---
+
+Novaleo delivers notifications in real time via Socket.IO so you never miss activity on your posts, profile, or groups.
+
+<Note>
+  Notifications are pushed to your client over an active Socket.IO connection. When you open the app, your client registers with the server using the `register_user` event. Any notification created while you are connected is delivered instantly without a page refresh.
+</Note>
+
+## Notification types
+
+<CardGroup cols={2}>
+  <Card title="Likes" icon="heart">
+    Triggered when someone likes one of your posts. Also removed when they unlike.
+  </Card>
+  <Card title="Comments" icon="comment">
+    Triggered when someone comments on your post.
+  </Card>
+  <Card title="Follows" icon="user-plus">
+    Triggered when another user starts following you. Also removed when they unfollow.
+  </Card>
+  <Card title="Direct messages" icon="envelope">
+    Triggered when you receive a new direct message.
+  </Card>
+  <Card title="Group events" icon="calendar">
+    Triggered when a new event is created in a group you are a member of, or someone RSVPs to your event.
+  </Card>
+  <Card title="Mentions" icon="at">
+    Triggered when you are mentioned in a post or comment using `@username`.
+  </Card>
+</CardGroup>
+
+## Managing notifications
+
+You can view, mark as read, and clear notifications from the notification panel in the top navigation bar.
+
+<AccordionGroup>
+  <Accordion title="Mark one notification as read">
+    Click on the notification or call `PUT /api/notifications/:notificationId/read`. The notification is marked read and the unread count badge updates immediately.
+  </Accordion>
+  <Accordion title="Mark all notifications as read">
+    Use the "Mark all as read" action in the notification panel, which calls `PUT /api/notifications/read-all/:userId`. All notifications for your account are marked read in a single request.
+  </Accordion>
+  <Accordion title="Delete a single notification">
+    Call `DELETE /api/notifications/:notificationId` to permanently remove a specific notification.
+  </Accordion>
+  <Accordion title="Clear all notifications">
+    Call `DELETE /api/notifications/clear/:userId` to remove all notifications for your account at once.
+  </Accordion>
+</AccordionGroup>
+
+## API reference
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/notifications/:userId` | Fetch all notifications for a user |
+| `POST` | `/api/notifications` | Create a notification |
+| `PUT` | `/api/notifications/:notificationId/read` | Mark one notification as read |
+| `PUT` | `/api/notifications/read-all/:userId` | Mark all notifications as read |
+| `DELETE` | `/api/notifications/:notificationId` | Delete a notification |
+| `DELETE` | `/api/notifications/clear/:userId` | Clear all notifications for a user |

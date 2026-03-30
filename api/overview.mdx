@@ -1,0 +1,109 @@
+---
+title: "API Overview"
+description: "Base URL, authentication, request format, and error handling"
+---
+
+The Novaleo API is a REST API that accepts JSON request bodies and returns JSON responses. This page covers everything you need to make your first request.
+
+## Base URL
+
+| Environment | URL |
+|-------------|-----|
+| Development | `http://localhost:5000/api` |
+| Production  | Set your own production URL |
+
+All endpoint paths below are relative to the base URL. For example, `POST /auth/login` resolves to `http://localhost:5000/api/auth/login`.
+
+## Authentication
+
+Most endpoints require a JWT token. Include it as a Bearer token in every authenticated request:
+
+```http
+Authorization: Bearer <token>
+```
+
+Obtain a token by posting your credentials to `POST /auth/login`. The token is returned in the response body.
+
+<Note>
+  CORS is enabled for `localhost:3000`, LAN addresses (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`), and tunnel origins (ngrok, Cloudflare Tunnel) in development. Set `FRONTEND_URL` or `ALLOWED_ORIGINS` environment variables to add explicit production origins. You can disable LAN or tunnel permissiveness with `ALLOW_LAN_ORIGINS=false` or `ALLOW_TUNNEL_ORIGINS=false`.
+</Note>
+
+## Request format
+
+| Content type | When to use |
+|---|---|
+| `application/json` | Most endpoints — pass a JSON body |
+| `multipart/form-data` | File uploads (posts, messages, profile pictures) |
+
+For file uploads, use the field name `files` and include up to 5 files per request. All uploaded files are scanned by ClamAV before being stored. Stored files are served statically at:
+
+```
+/uploads/<filename>
+```
+
+## Health check
+
+Use this endpoint to verify the API is reachable before making authenticated requests.
+
+<CodeGroup>
+
+```bash cURL
+curl http://localhost:5000/api/health
+```
+
+```bash Authenticated request
+curl http://localhost:5000/api/posts \
+  --header "Authorization: Bearer <token>"
+```
+
+</CodeGroup>
+
+**Response**
+
+```json
+{
+  "status": "OK",
+  "message": "Novaleo API is running",
+  "timestamp": "2026-03-30T12:00:00.000Z"
+}
+```
+
+## HTTP status codes
+
+| Code | Meaning |
+|------|---------|
+| `200` | Success |
+| `201` | Resource created successfully |
+| `400` | Bad request — validation error in the request body or parameters |
+| `401` | Unauthorized — missing or invalid JWT token |
+| `404` | Not found — the requested resource does not exist |
+| `500` | Internal server error |
+
+## Endpoint groups
+
+<CardGroup cols={2}>
+  <Card title="Authentication" icon="lock" href="/api/auth">
+    Register, log in, and look up schools and subjects.
+  </Card>
+  <Card title="Posts" icon="newspaper" href="/api/posts">
+    Create, read, update, and delete posts with optional file attachments.
+  </Card>
+  <Card title="Profile" icon="circle-user" href="/api/profile">
+    Fetch and update user profile data including avatar uploads.
+  </Card>
+  <Card title="Messages" icon="message" href="/api/messages">
+    Send and retrieve direct messages between users.
+  </Card>
+  <Card title="Groups" icon="users" href="/api/groups">
+    Create and manage study groups with chat, channels, and events.
+  </Card>
+  <Card title="Resources" icon="folder-open" href="/api/resources">
+    Access file attachments aggregated from saved posts.
+  </Card>
+  <Card title="Notifications" icon="bell" href="/api/notifications">
+    Retrieve and manage in-app notifications.
+  </Card>
+  <Card title="Real-time events" icon="bolt" href="/api/realtime">
+    Socket.IO events for live messaging and notifications.
+  </Card>
+</CardGroup>

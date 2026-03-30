@@ -1,0 +1,508 @@
+---
+title: "Posts"
+description: "Create, retrieve, update, and interact with posts"
+---
+
+Posts are the core content unit in Novaleo. They support text, file attachments (images, videos, documents), location tagging, visibility controls, and real-time engagement via likes, saves, and comments.
+
+---
+
+## GET /api/posts
+
+Retrieve all posts for the feed, ordered by creation date (newest first). Optionally filter by school and pass a viewer ID to get personalised like/save state.
+
+Posts with `visibility: "friends"` are only included in results when the viewer and post author mutually follow each other.
+
+### Query parameters
+
+<ParamField query="user_id" type="number">
+  ID of the viewing user. When provided, each post in the response includes `liked` and `is_saved` booleans, and `friends`-visibility posts are resolved correctly.
+</ParamField>
+
+<ParamField query="school_id" type="number">
+  Filter posts to a specific school. Returns only posts from users whose `school_id` matches.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="posts" type="object[]">
+  <Expandable title="post object">
+    <ResponseField name="id" type="number">Post ID.</ResponseField>
+    <ResponseField name="content" type="string">Post text.</ResponseField>
+    <ResponseField name="visibility" type="string">`public`, `friends`, `group`, or `private`.</ResponseField>
+    <ResponseField name="category" type="string">`general`, `question`, `resource`, `study_group`, or `announcement`. Defaults to `general`.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 timestamp.</ResponseField>
+    <ResponseField name="updated_at" type="string">ISO 8601 timestamp of last edit.</ResponseField>
+    <ResponseField name="engagement_score" type="number">Computed engagement score.</ResponseField>
+    <ResponseField name="latitude" type="number">GPS latitude (nullable).</ResponseField>
+    <ResponseField name="longitude" type="number">GPS longitude (nullable).</ResponseField>
+    <ResponseField name="location_name" type="string">Human-readable location label (nullable).</ResponseField>
+    <ResponseField name="group_id" type="number">Study group ID if posted inside a group (nullable).</ResponseField>
+    <ResponseField name="group_name" type="string">Study group name (nullable).</ResponseField>
+    <ResponseField name="user_id" type="number">Author user ID.</ResponseField>
+    <ResponseField name="user_name" type="string">Author first name.</ResponseField>
+    <ResponseField name="user_surname" type="string">Author last name.</ResponseField>
+    <ResponseField name="username" type="string">Author username.</ResponseField>
+    <ResponseField name="avatar_url" type="string">Author avatar path.</ResponseField>
+    <ResponseField name="user_school_id" type="number">Author's school ID.</ResponseField>
+    <ResponseField name="likes_count" type="number">Total likes.</ResponseField>
+    <ResponseField name="comments_count" type="number">Total comments.</ResponseField>
+    <ResponseField name="liked" type="boolean">Whether the viewing user liked this post. Only set when `user_id` is provided.</ResponseField>
+    <ResponseField name="is_saved" type="boolean">Whether the viewing user saved this post. Only set when `user_id` is provided.</ResponseField>
+    <ResponseField name="attachments" type="object[]">Array of file attachments. See attachment object below.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## GET /api/posts/:postId
+
+Retrieve a single post by its ID.
+
+### Path parameters
+
+<ParamField path="postId" type="number" required>
+  ID of the post to retrieve.
+</ParamField>
+
+### Query parameters
+
+<ParamField query="user_id" type="number">
+  ID of the viewing user. Resolves `liked`, `is_saved`, and visibility for `friends` posts.
+</ParamField>
+
+### Response `200`
+
+Returns a single post object with the same shape as the feed response, including an `attachments` array.
+
+Returns `404` if the post does not exist or has been deleted.
+
+---
+
+## GET /api/posts/school-stats
+
+Fetch aggregated feed statistics for a school's dashboard.
+
+### Query parameters
+
+<ParamField query="school_id" type="number" required>
+  ID of the school to aggregate stats for.
+</ParamField>
+
+<ParamField query="tz" type="string" default="UTC">
+  IANA timezone name used to compute "today" boundaries (e.g. `"Europe/Warsaw"`). Falls back to `UTC` if the value is not a valid Postgres timezone name.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="timezone" type="string">
+  Resolved timezone that was applied (may differ from the requested value if the input was invalid).
+</ResponseField>
+
+<ResponseField name="stats" type="object">
+  <Expandable title="properties">
+    <ResponseField name="active_students" type="number">Total users registered at the school.</ResponseField>
+    <ResponseField name="posted_today" type="number">Posts created today (in the resolved timezone).</ResponseField>
+    <ResponseField name="edited_today" type="number">Posts edited today.</ResponseField>
+    <ResponseField name="study_groups" type="number">Total study groups created by the school's users.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## GET /api/posts/link-preview
+
+Fetch Open Graph metadata for a URL to display a rich link preview card in the post composer.
+
+### Query parameters
+
+<ParamField query="url" type="string" required>
+  The fully qualified URL to fetch metadata from.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="preview" type="object">
+  <Expandable title="properties">
+    <ResponseField name="title" type="string">Page title from `og:title`, `twitter:title`, or `<title>`.</ResponseField>
+    <ResponseField name="description" type="string">Description from `og:description` or `description` meta tag.</ResponseField>
+    <ResponseField name="image" type="string">Absolute URL of the preview image (`og:image` or `twitter:image`).</ResponseField>
+    <ResponseField name="url" type="string">The original URL that was fetched.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Note>
+  On fetch failure the endpoint still returns `200` with a fallback `preview` object containing the raw URL as the title and empty strings for other fields.
+</Note>
+
+---
+
+## POST /api/posts
+
+Create a new post. Accepts `multipart/form-data` to support file attachments.
+
+### Request body (multipart/form-data)
+
+<ParamField body="user_id" type="number" required>
+  ID of the user creating the post.
+</ParamField>
+
+<ParamField body="content" type="string">
+  Post text. Required if no files or location are provided. Supports `@[user:ID|label]` mention tokens.
+</ParamField>
+
+<ParamField body="visibility" type="string" default="public">
+  One of `public`, `friends`, `group`, or `private`. Posts inside a group must use `public` or `group`.
+</ParamField>
+
+<ParamField body="category" type="string" default="general">
+  One of `general`, `question`, `resource`, `study_group`, or `announcement`.
+</ParamField>
+
+<ParamField body="files[]" type="file[]">
+  Up to 5 file attachments (images, videos, or documents). Pass each file under the key `files`.
+</ParamField>
+
+<ParamField body="group_id" type="number">
+  ID of a study group to post into. When set, `visibility` must be `group` or `public`.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  GPS latitude for location tagging.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  GPS longitude for location tagging.
+</ParamField>
+
+<ParamField body="location_name" type="string">
+  Human-readable location label.
+</ParamField>
+
+<ParamField body="is_poll" type="boolean" default="false">
+  Set to `true` to create a poll post.
+</ParamField>
+
+<ParamField body="poll_options" type="string[]">
+  Poll answer options. Required when `is_poll` is `true`.
+</ParamField>
+
+<ParamField body="poll_expiration" type="string">
+  ISO 8601 expiry timestamp for the poll.
+</ParamField>
+
+### Response `201`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  `"Post created successfully"`
+</ResponseField>
+
+<ResponseField name="post" type="object">
+  Complete post object with user details and an `attachments` array.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL (text only)
+curl --request POST \
+  --url http://localhost:5000/api/posts \
+  --header 'Content-Type: multipart/form-data' \
+  --form 'user_id=42' \
+  --form 'content=Just finished my calculus exam!' \
+  --form 'visibility=public' \
+  --form 'category=general'
+```
+
+```bash cURL (with file)
+curl --request POST \
+  --url http://localhost:5000/api/posts \
+  --header 'Content-Type: multipart/form-data' \
+  --form 'user_id=42' \
+  --form 'content=Check out my notes' \
+  --form 'visibility=public' \
+  --form 'files[]=@/path/to/notes.pdf'
+```
+
+</CodeGroup>
+
+---
+
+## PUT /api/posts/:postId
+
+Edit an existing post. Only the post author may edit. Accepts `multipart/form-data`.
+
+### Path parameters
+
+<ParamField path="postId" type="number" required>
+  ID of the post to edit.
+</ParamField>
+
+### Request body (multipart/form-data)
+
+<ParamField body="user_id" type="number" required>
+  ID of the requesting user. Must match the post author.
+</ParamField>
+
+<ParamField body="content" type="string">
+  Updated post text. Passing `null` or omitting this field preserves the existing text.
+</ParamField>
+
+<ParamField body="visibility" type="string">
+  Updated visibility value. Must be one of `public`, `friends`, `group`, or `private`.
+</ParamField>
+
+<ParamField body="category" type="string">
+  Updated category. Must be one of the five valid category values.
+</ParamField>
+
+<ParamField body="files[]" type="file[]">
+  New file attachments to append. Up to 5 total.
+</ParamField>
+
+<ParamField body="removed_attachments" type="string">
+  JSON-encoded array of attachment IDs to delete (e.g. `"[3, 7]"`).
+</ParamField>
+
+### Response `200`
+
+Returns `{ success: true, message: "Post updated successfully", post: { ...post, attachments: [] } }`.
+
+Returns `403` if the requesting user is not the post author, `404` if the post does not exist.
+
+---
+
+## DELETE /api/posts/:postId
+
+Soft-delete a post. The record remains in the database with `deleted_at` set; it will no longer appear in feeds.
+
+Group admins and moderators may also delete posts within their group.
+
+### Path parameters
+
+<ParamField path="postId" type="number" required>
+  ID of the post to delete.
+</ParamField>
+
+### Request body
+
+<ParamField body="user_id" type="number" required>
+  ID of the requesting user.
+</ParamField>
+
+### Response `200`
+
+```json
+{ "success": true, "message": "Post successfully deleted" }
+```
+
+---
+
+## POST /api/posts/:postId/like
+
+Toggle a like on a post. Calling this endpoint on an already-liked post removes the like (unlike).
+
+### Path parameters
+
+<ParamField path="post_id" type="number" required>
+  ID of the post.
+</ParamField>
+
+### Request body
+
+<ParamField body="user_id" type="number" required>
+  ID of the user toggling the like.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="liked" type="boolean">
+  `true` if the post is now liked, `false` if the like was removed.
+</ResponseField>
+
+<ResponseField name="likes_count" type="number">
+  Updated total like count.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url http://localhost:5000/api/posts/17/like \
+  --header 'Content-Type: application/json' \
+  --data '{ "user_id": 42 }'
+```
+
+</CodeGroup>
+
+---
+
+## POST /api/posts/:postId/save
+
+Save a post to the user's saved library. Duplicate saves are silently ignored.
+
+### Path parameters
+
+<ParamField path="postId" type="number" required>
+  ID of the post to save.
+</ParamField>
+
+### Request body
+
+<ParamField body="user_id" type="number" required>
+  ID of the user saving the post.
+</ParamField>
+
+### Response `200`
+
+```json
+{ "success": true, "message": "Post saved successfully" }
+```
+
+---
+
+## DELETE /api/posts/:postId/save
+
+Remove a post from the user's saved library.
+
+### Path parameters
+
+<ParamField path="postId" type="number" required>
+  ID of the post to unsave.
+</ParamField>
+
+### Request body
+
+<ParamField body="user_id" type="number" required>
+  ID of the user removing the save. Also accepted as a query parameter.
+</ParamField>
+
+### Response `200`
+
+```json
+{ "success": true, "message": "Post removed from saved" }
+```
+
+---
+
+## GET /api/posts/:postId/comments
+
+Retrieve all comments on a post in chronological order. Deleted comments are excluded.
+
+### Path parameters
+
+<ParamField path="post_id" type="number" required>
+  ID of the post.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="comments" type="object[]">
+  <Expandable title="comment object">
+    <ResponseField name="id" type="number">Comment ID.</ResponseField>
+    <ResponseField name="content" type="string">Comment text.</ResponseField>
+    <ResponseField name="parent_id" type="number">Parent comment ID for threaded replies (nullable).</ResponseField>
+    <ResponseField name="depth" type="number">Nesting depth (0 = top-level).</ResponseField>
+    <ResponseField name="reply_count" type="number">Number of direct replies.</ResponseField>
+    <ResponseField name="media_url" type="string">Attached media path (nullable).</ResponseField>
+    <ResponseField name="media_type" type="string">Media category: `image`, `video`, or `document` (nullable).</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 timestamp.</ResponseField>
+    <ResponseField name="updated_at" type="string">ISO 8601 timestamp.</ResponseField>
+    <ResponseField name="user_id" type="number">Author user ID.</ResponseField>
+    <ResponseField name="user_name" type="string">Author first name.</ResponseField>
+    <ResponseField name="user_surname" type="string">Author last name.</ResponseField>
+    <ResponseField name="username" type="string">Author username.</ResponseField>
+    <ResponseField name="avatar_url" type="string">Author avatar path.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## POST /api/posts/:postId/comments
+
+Add a comment to a post. Optionally attach a single file and reply to an existing comment.
+
+### Path parameters
+
+<ParamField path="post_id" type="number" required>
+  ID of the post to comment on.
+</ParamField>
+
+### Request body (multipart/form-data)
+
+<ParamField body="user_id" type="number" required>
+  ID of the commenting user.
+</ParamField>
+
+<ParamField body="content" type="string">
+  Comment text. Required if no file is attached.
+</ParamField>
+
+<ParamField body="parent_id" type="number">
+  ID of the parent comment when creating a threaded reply.
+</ParamField>
+
+<ParamField body="file" type="file">
+  Optional single file attachment. The `media_url` and `media_type` fields are derived from this file automatically.
+</ParamField>
+
+### Response `201`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="comment" type="object">
+  Complete comment object with author details and media fields.
+</ResponseField>
+
+---
+
+## DELETE /api/posts/:postId/comments/:commentId
+
+Delete a comment. The comment author and the post author may both delete a comment. Deletion is soft — the content is replaced with `"[deleted]"` and `is_deleted` is set to `true`.
+
+### Path parameters
+
+<ParamField path="post_id" type="number" required>
+  ID of the post the comment belongs to.
+</ParamField>
+
+<ParamField path="commentId" type="number" required>
+  ID of the comment to delete.
+</ParamField>
+
+### Request body
+
+<ParamField body="user_id" type="number" required>
+  ID of the requesting user. Must be the comment author or the post author.
+</ParamField>
+
+### Response `200`
+
+```json
+{ "success": true, "message": "Comment deleted" }
+```

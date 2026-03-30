@@ -1,0 +1,253 @@
+---
+title: "Direct Messages"
+description: "Send and manage one-on-one conversations"
+---
+
+## Get contacts
+
+`GET /api/messages/contacts/:userId`
+
+Returns the list of users the given user has exchanged direct messages with, ordered by most recent interaction. Each contact includes the last message preview and an unread message count.
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required>
+  ID of the requesting user.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="contacts" type="object[]">
+  <Expandable title="contact object">
+    <ResponseField name="id" type="number">User ID of the contact.</ResponseField>
+    <ResponseField name="name" type="string">Full name (`"First Last"`).</ResponseField>
+    <ResponseField name="username" type="string" />
+    <ResponseField name="avatar" type="string">Avatar URL, or initials fallback (e.g. `"JD"`).</ResponseField>
+    <ResponseField name="lastMessage" type="string">Preview of the most recent message. `"Sent an attachment"` when the message has no text.</ResponseField>
+    <ResponseField name="time" type="string">Locale-formatted time of the last interaction (e.g. `"14:05"`).</ResponseField>
+    <ResponseField name="timestamp" type="string">ISO 8601 timestamp of the last interaction.</ResponseField>
+    <ResponseField name="unreadCount" type="number">Number of unread incoming messages from this contact.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Get message history
+
+`GET /api/messages/history/:userId/:contactId`
+
+Returns the full message history between two users, ordered oldest first. Includes file attachments and reply previews.
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required>
+  ID of the requesting user.
+</ParamField>
+
+<ParamField path="contactId" type="string" required>
+  ID of the other participant in the conversation.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="messages" type="object[]">
+  <Expandable title="message object">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="senderId" type="string">
+      `"me"` when the message was sent by `userId`, otherwise the sender's numeric user ID.
+    </ResponseField>
+    <ResponseField name="text" type="string">Message content. `null` when `is_deleted` is `true`.</ResponseField>
+    <ResponseField name="is_deleted" type="boolean" />
+    <ResponseField name="edited_at" type="string">ISO 8601 edit timestamp, or `null`.</ResponseField>
+    <ResponseField name="edited_time" type="string">Locale-formatted edit time, or `null`.</ResponseField>
+    <ResponseField name="time" type="string">Locale-formatted send time.</ResponseField>
+    <ResponseField name="timestamp" type="string">ISO 8601 send timestamp.</ResponseField>
+    <ResponseField name="latitude" type="number">Optional location latitude.</ResponseField>
+    <ResponseField name="longitude" type="number">Optional location longitude.</ResponseField>
+    <ResponseField name="location_name" type="string">Optional location label.</ResponseField>
+    <ResponseField name="reply_to" type="object">Preview of the replied-to message, or `null`.</ResponseField>
+    <ResponseField name="attachments" type="object[]">File attachment objects for this message.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Send a message
+
+`POST /api/messages/send`
+
+Sends a direct message from one user to another. Supports text, file attachments, and location payloads. On success, a `receive_message` Socket.IO event is emitted to both the sender's and recipient's personal rooms.
+
+<Note>
+  The request must use `multipart/form-data` when attaching files. Up to 5 files are accepted per message. Either `content` (text), at least one file, or a `latitude`/`longitude` pair is required.
+</Note>
+
+**Body** (multipart/form-data)
+
+<ParamField body="user_id" type="string" required>
+  ID of the sender.
+</ParamField>
+
+<ParamField body="sent_to_user" type="string" required>
+  ID of the recipient.
+</ParamField>
+
+<ParamField body="message" type="string">
+  Text content of the message.
+</ParamField>
+
+<ParamField body="files" type="file[]">
+  Up to 5 file attachments.
+</ParamField>
+
+<ParamField body="reply_to_message_id" type="string">
+  ID of the message being replied to. Must belong to the same conversation.
+</ParamField>
+
+<ParamField body="latitude" type="number">
+  Optional latitude for a location share.
+</ParamField>
+
+<ParamField body="longitude" type="number">
+  Optional longitude for a location share.
+</ParamField>
+
+<ParamField body="location_name" type="string">
+  Optional human-readable label for the shared location.
+</ParamField>
+
+**Response** — `201 Created`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="message" type="object">
+  <Expandable title="properties">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="senderId" type="number">Numeric sender user ID.</ResponseField>
+    <ResponseField name="text" type="string" />
+    <ResponseField name="time" type="string" />
+    <ResponseField name="timestamp" type="string" />
+    <ResponseField name="latitude" type="number" />
+    <ResponseField name="longitude" type="number" />
+    <ResponseField name="location_name" type="string" />
+    <ResponseField name="reply_to" type="object" />
+    <ResponseField name="attachments" type="object[]" />
+  </Expandable>
+</ResponseField>
+
+**Example — send a message with a file attachment**
+
+```bash cURL
+curl --request POST \
+  --url http://localhost:5000/api/messages/send \
+  --form "user_id=42" \
+  --form "sent_to_user=17" \
+  --form "message=Here is the lecture notes" \
+  --form "files=@/path/to/lecture-notes.pdf"
+```
+
+---
+
+## Mark conversation as read
+
+`PUT /api/messages/read/:userId/:contactId`
+
+Marks all unread incoming messages from `contactId` to `userId` as read.
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required>
+  ID of the user whose inbox is being updated.
+</ParamField>
+
+<ParamField path="contactId" type="string" required>
+  ID of the contact whose messages should be marked read.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="updated" type="number">
+  Number of messages marked as read.
+</ResponseField>
+
+---
+
+## Clear conversation history
+
+`PUT /api/messages/clear/:userId/:contactId`
+
+Permanently deletes all messages and their attachments between the two users. This action is irreversible.
+
+<Warning>
+  This permanently deletes all messages in both directions between the two users, including their file attachment records.
+</Warning>
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required />
+<ParamField path="contactId" type="string" required />
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="updated" type="number">
+  Number of messages deleted.
+</ResponseField>
+
+---
+
+## Edit a message
+
+`PUT /api/messages/:messageId`
+
+Edits the text of a direct message. Only the original sender may edit their own messages. Deleted messages cannot be edited. Emits a `message_edited` Socket.IO event to both participants.
+
+**Path parameters**
+
+<ParamField path="messageId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  Must match the message's original sender.
+</ParamField>
+
+<ParamField body="message" type="string" required>
+  New message text.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="update" type="object">
+  <Expandable title="properties">
+    <ResponseField name="messageId" type="number" />
+    <ResponseField name="text" type="string">Updated message text.</ResponseField>
+    <ResponseField name="edited_at" type="string" />
+    <ResponseField name="edited_time" type="string" />
+  </Expandable>
+</ResponseField>
+
+---
+
+## Delete a message
+
+`DELETE /api/messages/:messageId`
+
+Soft-deletes a direct message, setting `is_deleted = true`. Only the original sender may delete their message. Emits a `message_deleted` Socket.IO event to both participants.
+
+**Path parameters**
+
+<ParamField path="messageId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  Must match the message's original sender.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />

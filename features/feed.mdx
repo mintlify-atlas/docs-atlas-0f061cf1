@@ -1,0 +1,92 @@
+---
+title: "Social Feed"
+description: "Post updates, share files, and engage with your academic community"
+---
+
+The social feed is the central hub of Novaleo. You can browse posts from peers, share updates, attach files, and interact with content from students and educators.
+
+## Feed modes
+
+<CardGroup cols={2}>
+  <Card title="School feed" icon="graduation-cap">
+    Shows posts from students at your school only. Filter by category: Questions, Resources, Study Groups, or Announcements.
+  </Card>
+  <Card title="Global feed" icon="globe">
+    Shows posts from all Novaleo users. Discover content from students and educators outside your institution.
+  </Card>
+</CardGroup>
+
+## Key capabilities
+
+<CardGroup cols={2}>
+  <Card title="Rich posts" icon="file-lines">
+    Write text posts with up to 5 file attachments. Supported types include images, PDFs, videos, and documents.
+  </Card>
+  <Card title="Link previews" icon="link">
+    Paste any URL and Novaleo automatically fetches Open Graph metadata to display a rich link preview.
+  </Card>
+  <Card title="Post categories" icon="tag">
+    Categorize school posts as General, Question, Resource, Study Group, or Announcement to help peers find relevant content.
+  </Card>
+  <Card title="Visibility control" icon="lock">
+    Set each post to Public, Friends, Group, or Private. Group posts support Public or Group visibility.
+  </Card>
+  <Card title="Mentions" icon="at">
+    Type `@username` to mention users inline. Mentions trigger real-time notifications to the mentioned user.
+  </Card>
+  <Card title="Location tagging" icon="map-pin">
+    Attach geographic coordinates to a post using the map picker. Coordinates are stored as `latitude`, `longitude`, and `location_name`.
+  </Card>
+</CardGroup>
+
+## How to create a post
+
+<Steps>
+  <Step title="Open the composer">
+    At the top of the feed, click the post composer. Type your message in the text area.
+  </Step>
+  <Step title="Attach files (optional)">
+    Click the paperclip icon to upload files. You can attach up to 5 files per post — images, PDFs, videos, audio, or documents. You can also paste files directly from your clipboard.
+  </Step>
+  <Step title="Add a location (optional)">
+    Click the location pin to attach your current coordinates, or use the map picker to choose a custom location.
+  </Step>
+  <Step title="Choose a category and visibility">
+    In the school feed, select a category (General, Question, Resource, Study Group, or Announcement). Set visibility to Public, Friends, or Private.
+  </Step>
+  <Step title="Submit">
+    Click **Post**. An upload progress bar appears while files are being transferred. Your draft is auto-saved to IndexedDB until you submit or discard it.
+  </Step>
+</Steps>
+
+## Post interactions
+
+Once a post is published, anyone with access can interact with it:
+
+- **Like** — Toggle a like on any post. The like count updates instantly.
+- **Comment** — Add a text comment with an optional single file attachment.
+- **Save** — Bookmark a post for later. Saved posts and their attachments appear in your [Resource Library](/features/resources).
+- **Edit** — Authors can edit post text, change visibility, add new files, or remove existing attachments.
+- **Delete** — Authors and group moderators can soft-delete a post.
+
+## API reference
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/posts` | List all posts |
+| `GET` | `/api/posts/:postId` | Get a single post |
+| `POST` | `/api/posts` | Create a post (`multipart/form-data`, up to 5 files) |
+| `PUT` | `/api/posts/:postId` | Edit a post |
+| `DELETE` | `/api/posts/:postId` | Soft-delete a post |
+| `POST` | `/api/posts/:postId/like` | Toggle like |
+| `POST` | `/api/posts/:postId/save` | Save a post |
+| `DELETE` | `/api/posts/:postId/save` | Unsave a post |
+| `GET` | `/api/posts/:postId/comments` | List comments |
+| `POST` | `/api/posts/:postId/comments` | Add a comment (supports one file attachment) |
+| `DELETE` | `/api/posts/:postId/comments/:commentId` | Delete a comment |
+| `GET` | `/api/posts/link-preview` | Fetch Open Graph metadata for a URL |
+| `GET` | `/api/posts/school-stats` | School feed stats (`?school_id=`) |
+
+<Note>
+  All file uploads are scanned by ClamAV before being stored. Posts with infected files are rejected.
+</Note>

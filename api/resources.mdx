@@ -1,0 +1,68 @@
+---
+title: "Resources"
+description: "Access saved file attachments from posts"
+---
+
+<Note>
+  This endpoint aggregates non-image, non-video file attachments (e.g. PDFs, documents, archives) from all posts the user has saved via `POST /api/posts/:postId/save`. It powers the "Files & PDFs" tab on the Resources page.
+</Note>
+
+## Get saved files
+
+`GET /api/resources/:userId/files`
+
+Returns all file attachments from posts that the given user has saved. Images and videos are excluded — only documents, PDFs, and other file types are returned. Results are ordered by save date descending, then by attachment creation date descending.
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required>
+  ID of the user whose saved file attachments to retrieve.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="files" type="object[]">
+  <Expandable title="file object">
+    <ResponseField name="id" type="number">Attachment record ID.</ResponseField>
+    <ResponseField name="post_id" type="number">ID of the post this file was attached to.</ResponseField>
+    <ResponseField name="file_name" type="string">Server-generated filename (used to construct the static URL).</ResponseField>
+    <ResponseField name="original_name" type="string">Original filename as uploaded by the user.</ResponseField>
+    <ResponseField name="file_type" type="string">MIME type (e.g. `application/pdf`).</ResponseField>
+    <ResponseField name="file_size" type="number">File size in bytes.</ResponseField>
+    <ResponseField name="file_url" type="string">Root-relative URL path (e.g. `/uploads/lecture-notes.pdf`).</ResponseField>
+    <ResponseField name="category" type="string">File category string (e.g. `document`, `archive`).</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 timestamp of when the attachment was uploaded.</ResponseField>
+    <ResponseField name="uploader" type="object">
+      <Expandable title="properties">
+        <ResponseField name="name" type="string" />
+        <ResponseField name="surname" type="string" />
+        <ResponseField name="role" type="string">User's platform role (e.g. `student`, `educator`).</ResponseField>
+        <ResponseField name="avatar_url" type="string" />
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="post_date" type="string">ISO 8601 timestamp of when the original post was created.</ResponseField>
+    <ResponseField name="group_name" type="string">Name of the group the post belongs to, or `null` for non-group posts.</ResponseField>
+    <ResponseField name="is_available" type="boolean">
+      `true` if the file exists on disk and can be downloaded. `false` if the file has been removed from the server.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Serving uploaded files
+
+All uploaded files are served as static assets. To download or display a file, append its `file_name` to the `/uploads/` path:
+
+```
+GET /uploads/<filename>
+```
+
+For example, a file with `file_url: "/uploads/lecture-notes-abc123.pdf"` is accessible at:
+
+```
+http://your-server/uploads/lecture-notes-abc123.pdf
+```
+
+Video thumbnails are available under `/uploads/thumbnails/`.

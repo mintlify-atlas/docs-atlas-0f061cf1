@@ -1,0 +1,94 @@
+---
+title: "Study Groups"
+description: "Create and manage groups with channels, chat, roles, and events"
+---
+
+Study groups let students and educators organize around shared subjects, projects, or interests. Each group has its own post feed, real-time chat, sub-channels, member roles, and events.
+
+## How to create and join a group
+
+<Steps>
+  <Step title="Browse groups">
+    Go to the Groups page to see all available groups. Use the search bar to filter by name. You can also filter by groups you have joined.
+  </Step>
+  <Step title="Create a group">
+    Click **Create Group** and provide a name, description, icon, and privacy setting (public or private). You become the group admin automatically.
+  </Step>
+  <Step title="Join a group">
+    On any group card, click **Join**. A `POST /api/groups/:groupId/join` request is sent with your user ID.
+  </Step>
+  <Step title="Explore the group">
+    Once inside, use the tabs to switch between Chat, Posts, Events, and Members.
+  </Step>
+</Steps>
+
+## Group tabs
+
+<Tabs>
+  <Tab title="Chat">
+    Each group has a persistent real-time chat room. Messages support text and up to 5 file attachments per message. All group members can send, edit, and delete their own messages. Admins and moderators can delete any message.
+
+    | Method | Endpoint | Description |
+    |--------|----------|-------------|
+    | `GET` | `/api/groups/:groupId/messages` | Fetch chat history |
+    | `POST` | `/api/groups/:groupId/messages` | Send a message (up to 5 files) |
+    | `PUT` | `/api/groups/:groupId/messages/:messageId` | Edit a message |
+    | `DELETE` | `/api/groups/:groupId/messages/:messageId` | Delete a message |
+  </Tab>
+  <Tab title="Posts">
+    Groups have their own post feed, separate from the global and school feeds. Members can create, like, comment on, and save group posts. Post visibility defaults to "Group" but can be changed to "Public".
+
+    | Method | Endpoint | Description |
+    |--------|----------|-------------|
+    | `GET` | `/api/groups/:groupId/posts` | Fetch group posts |
+    | `POST` | `/api/posts` | Create a post in this group (include `group_id`) |
+  </Tab>
+  <Tab title="Events">
+    Any group member can create events. Events support a title, description, date/time, and an optional map location. Members can RSVP with a single toggle.
+
+    | Method | Endpoint | Description |
+    |--------|----------|-------------|
+    | `GET` | `/api/groups/:groupId/events` | List events |
+    | `POST` | `/api/groups/:groupId/events` | Create an event |
+    | `DELETE` | `/api/groups/:groupId/events/:eventId` | Delete an event (creator or admin) |
+    | `POST` | `/api/groups/:groupId/events/:eventId/rsvp` | Toggle RSVP |
+  </Tab>
+  <Tab title="Members">
+    Admins can view all members, assign roles, and remove members. Moderators can help manage content but cannot promote others to admin.
+
+    | Method | Endpoint | Description |
+    |--------|----------|-------------|
+    | `GET` | `/api/groups/:groupId` | Get group info including members |
+    | `PUT` | `/api/groups/:groupId/members/:memberUserId/role` | Update a member's role |
+    | `POST` | `/api/groups/:groupId/kick` | Remove a member (admin only) |
+    | `DELETE` | `/api/groups/:groupId/leave` | Leave the group |
+  </Tab>
+</Tabs>
+
+## Member roles
+
+<CardGroup cols={3}>
+  <Card title="Admin" icon="shield">
+    Full control over the group. Can manage all members, assign roles, kick members, create and delete channels, and delete any post or message.
+  </Card>
+  <Card title="Moderator" icon="user-check">
+    Can create channels and moderate content (delete posts and messages). Cannot manage admin-level settings or kick members.
+  </Card>
+  <Card title="Member" icon="user">
+    Default role for all new joiners. Can post, chat, comment, and RSVP to events.
+  </Card>
+</CardGroup>
+
+## Channels
+
+Groups support sub-channels to organize discussions by subject or topic. Admins and moderators can create channels; all members can view them.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/groups/:groupId/channels` | List all channels |
+| `POST` | `/api/groups/:groupId/channels` | Create a channel (admin/moderator) |
+| `GET` | `/api/groups/:groupId/channels/:channelId` | Get channel info |
+
+<Tip>
+  Use channels to separate general discussion from subject-specific threads — for example, a "Math" channel or an "Exam Prep" channel.
+</Tip>

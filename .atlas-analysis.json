@@ -1,0 +1,124 @@
+{
+  "projectType": "saas",
+  "projectName": "Novaleo",
+  "projectDescription": "A full-stack social media platform for students and educators to connect, share posts, chat in real time, collaborate in study groups, and manage academic resources.",
+  "theme": "almond",
+  "primaryColor": "#4F6AF5",
+  "lightColor": "#EEF1FE",
+  "darkColor": "#1E2A6E",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/feed",
+              "features/groups",
+              "features/messaging",
+              "features/resources",
+              "features/notifications"
+            ]
+          },
+          {
+            "group": "Authentication & Profiles",
+            "pages": [
+              "guides/authentication",
+              "guides/profile-setup"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/environment",
+              "deployment/running-locally",
+              "deployment/production"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api/overview",
+              "api/realtime"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api/auth",
+              "api/posts",
+              "api/profile",
+              "api/groups",
+              "api/messages",
+              "api/notifications",
+              "api/resources"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "School-scoped and global social feed with posts, likes, comments, and link previews",
+    "Real-time direct messaging with file attachment support (up to 5 files per message)",
+    "Study groups with channels, group chat, member roles, and event scheduling",
+    "Resource library for saving and accessing shared file attachments from posts",
+    "User profiles with avatar, banner, follow/unfollow, and achievements",
+    "Real-time notifications via Socket.IO",
+    "Dark mode support throughout the UI",
+    "ClamAV file scanning on all uploads for security",
+    "JWT-based authentication with bcrypt password hashing"
+  ],
+  "publicApiSurface": [
+    "POST /api/auth/validate-registration",
+    "POST /api/auth/register-complete",
+    "POST /api/auth/login",
+    "GET /api/auth/schools",
+    "GET /api/auth/subjects",
+    "GET /api/posts",
+    "POST /api/posts",
+    "GET /api/posts/:postId",
+    "PUT /api/posts/:postId",
+    "DELETE /api/posts/:postId",
+    "POST /api/posts/:postId/like",
+    "POST /api/posts/:postId/save",
+    "GET /api/posts/:postId/comments",
+    "POST /api/posts/:postId/comments",
+    "GET /api/profile/:userId",
+    "GET /api/profile/user/:username",
+    "PUT /api/profile/user/:username",
+    "GET /api/profile/:userId/posts",
+    "POST /api/profile/:userId/follow",
+    "GET /api/groups",
+    "POST /api/groups",
+    "GET /api/groups/:groupId",
+    "POST /api/groups/:groupId/join",
+    "DELETE /api/groups/:groupId/leave",
+    "GET /api/groups/:groupId/messages",
+    "POST /api/groups/:groupId/messages",
+    "GET /api/groups/:groupId/events",
+    "POST /api/groups/:groupId/events",
+    "GET /api/messages/contacts/:userId",
+    "GET /api/messages/history/:userId/:contactId",
+    "POST /api/messages/send",
+    "GET /api/notifications/:userId",
+    "POST /api/notifications",
+    "GET /api/resources/:userId/files",
+    "Socket.IO: register_user",
+    "Socket.IO: join_group"
+  ]
+}

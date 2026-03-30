@@ -1,0 +1,754 @@
+---
+title: "Groups"
+description: "Create and manage study groups, channels, chat, and events"
+---
+
+## Group management
+
+### List all groups
+
+<br />
+
+`GET /api/groups`
+
+Returns all study groups with member counts. Optionally filter by the requesting user or search by name.
+
+**Query parameters**
+
+<ParamField query="user_id" type="string">
+  When provided, each group object in the response includes a `joined` boolean and `user_role` reflecting the requesting user's membership status.
+</ParamField>
+
+<ParamField query="search" type="string">
+  Case-insensitive substring filter applied to the group name.
+</ParamField>
+
+<ParamField query="school_id" type="string">
+  Filter groups whose creator belongs to the given school.
+</ParamField>
+
+<ParamField query="limit" type="number" default="no limit" placeholder="1-50">
+  Maximum number of groups to return. Capped at 50.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required>
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="groups" type="object[]" required>
+  <Expandable title="group object">
+    <ResponseField name="id" type="number">Unique group ID.</ResponseField>
+    <ResponseField name="name" type="string">Group display name.</ResponseField>
+    <ResponseField name="description" type="string">Optional group description.</ResponseField>
+    <ResponseField name="privacy" type="string">`public` or `private`.</ResponseField>
+    <ResponseField name="icon" type="string">Bootstrap icon class (e.g. `bi-people-fill`).</ResponseField>
+    <ResponseField name="creator_id" type="number">User ID of the group creator.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 timestamp.</ResponseField>
+    <ResponseField name="member_count" type="number">Total number of members.</ResponseField>
+    <ResponseField name="joined" type="boolean">Whether the requesting user (`user_id`) is a member. Always `false` when `user_id` is omitted.</ResponseField>
+    <ResponseField name="user_role" type="string">Role of the requesting user in the group (`admin`, `moderator`, `member`). `null` when not a member.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### Get group details
+
+<br />
+
+`GET /api/groups/:groupId`
+
+Returns a single group with its full member list.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required>
+  Numeric group ID.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="user_id" type="string">
+  When provided, the response includes `current_user_role` and `joined` for the requesting user.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+
+<ResponseField name="group" type="object" required>
+  <Expandable title="properties">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="name" type="string" />
+    <ResponseField name="description" type="string" />
+    <ResponseField name="privacy" type="string">`public` or `private`.</ResponseField>
+    <ResponseField name="icon" type="string" />
+    <ResponseField name="creator_id" type="number" />
+    <ResponseField name="created_at" type="string" />
+    <ResponseField name="member_count" type="number" />
+    <ResponseField name="joined" type="boolean" />
+    <ResponseField name="current_user_role" type="string">Role of the requesting user, or `null`.</ResponseField>
+    <ResponseField name="members" type="object[]">
+      <Expandable title="member object">
+        <ResponseField name="user_id" type="number" />
+        <ResponseField name="name" type="string" />
+        <ResponseField name="surname" type="string" />
+        <ResponseField name="username" type="string" />
+        <ResponseField name="avatar_url" type="string" />
+        <ResponseField name="role" type="string">`admin`, `moderator`, or `member`.</ResponseField>
+        <ResponseField name="joined_at" type="string" />
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### Create a group
+
+<br />
+
+`POST /api/groups`
+
+Creates a new study group. The creator is automatically added as `admin`.
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the user creating the group.
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  Group name. Maximum 100 characters.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description.
+</ParamField>
+
+<ParamField body="privacy" type="string" default="public">
+  `public` or `private`.
+</ParamField>
+
+<ParamField body="icon" type="string" default="bi-people-fill">
+  Bootstrap icon class for the group avatar.
+</ParamField>
+
+**Response** — `201 Created`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="message" type="string">Human-readable confirmation.</ResponseField>
+<ResponseField name="group" type="object">
+  The newly created group object, with `member_count: 1`, `joined: true`, and `user_role: "admin"`.
+</ResponseField>
+
+---
+
+### Join a group
+
+<br />
+
+`POST /api/groups/:groupId/join`
+
+Adds the user as a `member` of the group. A no-op if the user is already a member.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the user joining.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="message" type="string" />
+
+---
+
+### Leave a group
+
+<br />
+
+`DELETE /api/groups/:groupId/leave`
+
+Removes the user from the group.
+
+<Warning>
+  If the leaving user is the sole admin with other members remaining, the request will fail with `error: "must_transfer"` and return a list of eligible members to transfer admin to. Re-submit with `transfer_to_user_id` set to proceed.
+
+  If the leaving user is the only member of the group, the request will fail with `error: "sole_member"`. Re-submit with `delete_group: true` to permanently delete the group.
+</Warning>
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the user leaving.
+</ParamField>
+
+<ParamField body="transfer_to_user_id" type="string">
+  Required when the user is the sole admin and other members exist. Promotes the target member to `admin` before leaving.
+</ParamField>
+
+<ParamField body="delete_group" type="boolean">
+  Required when the user is the only member. Set to `true` to confirm group deletion.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="message" type="string" />
+<ResponseField name="group_deleted" type="boolean">
+  Present and `true` when the group was permanently deleted.
+</ResponseField>
+
+---
+
+### Kick a member
+
+<br />
+
+`POST /api/groups/:groupId/kick`
+
+Removes another member from the group. Requires the requesting user to be an `admin`.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the admin performing the action.
+</ParamField>
+
+<ParamField body="target_user_id" type="string" required>
+  ID of the member to remove.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="message" type="string" />
+
+---
+
+### Update member role
+
+<br />
+
+`PUT /api/groups/:groupId/members/:memberUserId/role`
+
+Promotes or demotes a member's role. Only the group `admin` can use this endpoint. The `admin` role itself cannot be changed through this endpoint.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+<ParamField path="memberUserId" type="string" required>
+  ID of the member whose role is being changed.
+</ParamField>
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the admin performing the update.
+</ParamField>
+
+<ParamField body="role" type="string" required>
+  New role: `moderator` or `member`.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="role" type="string">
+  The updated role value.
+</ResponseField>
+
+---
+
+## Channels
+
+### List channels
+
+<br />
+
+`GET /api/groups/:groupId/channels`
+
+Returns all channels for a group, including sub-channels. The `General` channel is created automatically when the group is first used.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Query parameters**
+
+<ParamField query="user_id" type="string">
+  When provided, only group members may view channels (returns `403` otherwise).
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="channels" type="object[]">
+  <Expandable title="channel object">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="group_id" type="number" />
+    <ResponseField name="parent_channel_id" type="number">
+      ID of the parent channel for sub-channels. `null` for top-level channels.
+    </ResponseField>
+    <ResponseField name="name" type="string" />
+    <ResponseField name="slug" type="string">URL-safe unique identifier within the group.</ResponseField>
+    <ResponseField name="description" type="string" />
+    <ResponseField name="tags" type="string[]" />
+    <ResponseField name="created_by" type="number" />
+    <ResponseField name="created_at" type="string" />
+    <ResponseField name="creator_name" type="string" />
+    <ResponseField name="creator_surname" type="string" />
+    <ResponseField name="creator_username" type="string" />
+    <ResponseField name="creator_avatar" type="string" />
+  </Expandable>
+</ResponseField>
+
+---
+
+### Create a channel
+
+<br />
+
+`POST /api/groups/:groupId/channels`
+
+Creates a new channel or sub-channel inside a group. Requires `admin` or `moderator` role.
+
+<Note>
+  Sub-channels cannot be nested more than one level deep. Attempting to set a `parent_channel_id` that itself has a parent will return a `400` error.
+</Note>
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the admin or moderator creating the channel.
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  Channel name. Maximum 80 characters. Auto-slugified.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional channel description.
+</ParamField>
+
+<ParamField body="parent_channel_id" type="number">
+  ID of the parent channel to nest under. Omit for a top-level channel.
+</ParamField>
+
+<ParamField body="tags" type="string[]">
+  Up to 12 tag strings.
+</ParamField>
+
+**Response** — `201 Created`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="channel" type="object">
+  The full channel object as described in [List channels](#list-channels).
+</ResponseField>
+
+---
+
+### Get channel info
+
+<br />
+
+`GET /api/groups/:groupId/channels/:channelId`
+
+Returns details for a single channel.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+<ParamField path="channelId" type="string" required />
+
+**Query parameters**
+
+<ParamField query="user_id" type="string">
+  When provided, only group members may view the channel (returns `403` otherwise).
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="channel" type="object">
+  Channel object. Same shape as described in [List channels](#list-channels).
+</ResponseField>
+
+---
+
+## Posts
+
+### Get group posts
+
+<br />
+
+`GET /api/groups/:groupId/posts`
+
+Returns all non-deleted posts belonging to the group, ordered newest first.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Query parameters**
+
+<ParamField query="user_id" type="string">
+  When provided, the `liked` and `is_saved` fields reflect this user's interaction state.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="posts" type="object[]">
+  <Expandable title="post object">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="content" type="string" />
+    <ResponseField name="visibility" type="string" />
+    <ResponseField name="created_at" type="string" />
+    <ResponseField name="updated_at" type="string" />
+    <ResponseField name="user_id" type="number" />
+    <ResponseField name="user_name" type="string" />
+    <ResponseField name="user_surname" type="string" />
+    <ResponseField name="username" type="string" />
+    <ResponseField name="avatar_url" type="string" />
+    <ResponseField name="likes_count" type="number" />
+    <ResponseField name="comments_count" type="number" />
+    <ResponseField name="liked" type="boolean" />
+    <ResponseField name="is_saved" type="boolean" />
+    <ResponseField name="attachments" type="object[]">Post file attachments.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+## Group chat
+
+### Get chat history
+
+<br />
+
+`GET /api/groups/:groupId/messages`
+
+Returns all messages for the group, ordered oldest first. Optionally scoped to a specific channel.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Query parameters**
+
+<ParamField query="user_id" type="string">
+  When provided, only group members may access the chat history (returns `403` otherwise).
+</ParamField>
+
+<ParamField query="channel_id" type="string">
+  Filter messages to a specific channel. When omitted, returns messages from all channels.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="messages" type="object[]">
+  <Expandable title="message object">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="text" type="string">Message content. `null` when `is_deleted` is `true`.</ResponseField>
+    <ResponseField name="channel_id" type="number">Channel the message belongs to.</ResponseField>
+    <ResponseField name="is_deleted" type="boolean" />
+    <ResponseField name="edited_at" type="string">ISO 8601 timestamp of last edit, or `null`.</ResponseField>
+    <ResponseField name="edited_time" type="string">Locale-formatted edit time string, or `null`.</ResponseField>
+    <ResponseField name="user_id" type="number" />
+    <ResponseField name="name" type="string" />
+    <ResponseField name="surname" type="string" />
+    <ResponseField name="username" type="string" />
+    <ResponseField name="avatar_url" type="string" />
+    <ResponseField name="reply_to" type="object">Preview of the replied-to message, or `null`.</ResponseField>
+    <ResponseField name="attachments" type="object[]">File attachments on this message.</ResponseField>
+    <ResponseField name="time" type="string">Locale-formatted timestamp (e.g. `"14:05"`).</ResponseField>
+    <ResponseField name="timestamp" type="string">ISO 8601 timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### Send a group message
+
+<br />
+
+`POST /api/groups/:groupId/messages`
+
+Sends a message to the group chat. Emits a `group_message` Socket.IO event to all members in the `group_<groupId>` room.
+
+<Note>
+  Request must be `multipart/form-data` when attaching files. Up to 5 files are accepted per message. Either `message` (text) or at least one file is required.
+</Note>
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Body** (multipart/form-data)
+
+<ParamField body="user_id" type="string" required>
+  ID of the sending member. Must be a current group member.
+</ParamField>
+
+<ParamField body="message" type="string">
+  Text content of the message. Required if no files are attached.
+</ParamField>
+
+<ParamField body="channel_id" type="string">
+  ID of the channel to post into. Defaults to the group's `General` channel.
+</ParamField>
+
+<ParamField body="reply_to_message_id" type="string">
+  ID of the message being replied to. Must belong to the same group.
+</ParamField>
+
+<ParamField body="files" type="file[]">
+  Up to 5 file attachments.
+</ParamField>
+
+**Response** — `201 Created`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="message" type="object">
+  The created message object in the same shape returned by [Get chat history](#get-chat-history).
+</ResponseField>
+
+---
+
+### Edit a message
+
+<br />
+
+`PUT /api/groups/:groupId/messages/:messageId`
+
+Edits the text of a group chat message. Only the original sender may edit their own message. Emits a `group_message_edited` Socket.IO event.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+<ParamField path="messageId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  Must match the message's original sender.
+</ParamField>
+
+<ParamField body="message" type="string" required>
+  New message text.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="update" type="object">
+  <Expandable title="properties">
+    <ResponseField name="messageId" type="number" />
+    <ResponseField name="text" type="string">Updated message text.</ResponseField>
+    <ResponseField name="edited_at" type="string" />
+    <ResponseField name="edited_time" type="string" />
+  </Expandable>
+</ResponseField>
+
+---
+
+### Delete a message
+
+<br />
+
+`DELETE /api/groups/:groupId/messages/:messageId`
+
+Soft-deletes a group chat message, setting `is_deleted = true`. The message sender, group admins, and moderators may delete messages. Emits a `group_message_deleted` Socket.IO event.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+<ParamField path="messageId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the user requesting deletion.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+
+---
+
+## Events
+
+### List events
+
+<br />
+
+`GET /api/groups/:groupId/events`
+
+Returns all events for a group, ordered by start time ascending.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Query parameters**
+
+<ParamField query="user_id" type="string">
+  When provided, each event includes an `is_going` boolean indicating whether this user has RSVP'd.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="events" type="object[]">
+  <Expandable title="event object">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="title" type="string" />
+    <ResponseField name="description" type="string" />
+    <ResponseField name="location" type="string" />
+    <ResponseField name="location_lat" type="number" />
+    <ResponseField name="location_lng" type="number" />
+    <ResponseField name="start_at" type="string">ISO 8601 timestamp.</ResponseField>
+    <ResponseField name="end_at" type="string">ISO 8601 timestamp, or `null`.</ResponseField>
+    <ResponseField name="created_at" type="string" />
+    <ResponseField name="creator_id" type="number" />
+    <ResponseField name="creator_name" type="string" />
+    <ResponseField name="creator_surname" type="string" />
+    <ResponseField name="creator_avatar" type="string" />
+    <ResponseField name="going_count" type="number">Total RSVP count.</ResponseField>
+    <ResponseField name="is_going" type="boolean">Whether the requesting user has RSVP'd.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+---
+
+### Create an event
+
+<br />
+
+`POST /api/groups/:groupId/events`
+
+Creates a new group event. Any group member may create events. Emits a `group_event_created` Socket.IO event to the group room and sends in-app notifications to all other members.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the member creating the event. Must be a current group member.
+</ParamField>
+
+<ParamField body="title" type="string" required>
+  Event title.
+</ParamField>
+
+<ParamField body="start_at" type="string" required>
+  ISO 8601 datetime string for the event start time.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional event description.
+</ParamField>
+
+<ParamField body="location" type="string">
+  Optional venue name or address.
+</ParamField>
+
+<ParamField body="location_lat" type="number">
+  Optional latitude coordinate.
+</ParamField>
+
+<ParamField body="location_lng" type="number">
+  Optional longitude coordinate.
+</ParamField>
+
+<ParamField body="end_at" type="string">
+  Optional ISO 8601 datetime string for the event end time.
+</ParamField>
+
+**Response** — `201 Created`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="event" type="object">
+  The created event object as described in [List events](#list-events).
+</ResponseField>
+
+---
+
+### Delete an event
+
+<br />
+
+`DELETE /api/groups/:groupId/events/:eventId`
+
+Deletes a group event. Only the event creator or a group `admin` may delete events. Emits a `group_event_deleted` Socket.IO event.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+<ParamField path="eventId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the user requesting deletion.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+
+---
+
+### Toggle RSVP
+
+<br />
+
+`POST /api/groups/:groupId/events/:eventId/rsvp`
+
+Toggles the current user's RSVP status for an event. If the user has not RSVP'd, they are added; if they have, they are removed. Requires group membership. Emits a `group_event_rsvp_updated` Socket.IO event.
+
+**Path parameters**
+
+<ParamField path="groupId" type="string" required />
+<ParamField path="eventId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  ID of the group member toggling their RSVP.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="is_going" type="boolean">
+  `true` if the user is now RSVP'd, `false` if they removed their RSVP.
+</ResponseField>
+<ResponseField name="going_count" type="number">
+  Updated total RSVP count for the event.
+</ResponseField>

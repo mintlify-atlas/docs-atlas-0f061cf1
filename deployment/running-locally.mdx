@@ -1,0 +1,164 @@
+---
+title: "Running Locally"
+description: "Start Novaleo on your development machine"
+---
+
+## Prerequisites
+
+- **Node.js 18+** — required by both the backend and the React frontend
+- **PostgreSQL 14+** — the backend exits immediately if the database is unreachable
+- **Git** — to clone the repository
+- **ClamAV** _(optional)_ — used by the file-upload pipeline to scan attachments before they are moved out of quarantine; see the accordion below
+
+## Setup
+
+<Steps>
+  <Step title="Clone the repository">
+    <CodeGroup>
+
+    ```bash Terminal
+    git clone https://github.com/Waleyyy/novaleo.git
+    cd novaleo
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Install backend dependencies">
+    <CodeGroup>
+
+    ```bash Terminal
+    cd novaleo-backend
+    npm install
+    ```
+
+    </CodeGroup>
+
+    This installs Express, Socket.IO, pg, multer, clamscan, jsonwebtoken, and
+    the rest of the production dependencies listed in `novaleo-backend/package.json`.
+  </Step>
+
+  <Step title="Configure the backend environment">
+    Create a `.env` file in `novaleo-backend/` and fill in your values. See
+    [Environment Variables](/deployment/environment) for a full reference.
+
+    <CodeGroup>
+
+    ```bash Terminal
+    cp .env.example .env   # if an example file exists, otherwise create it manually
+    ```
+
+    </CodeGroup>
+
+    At a minimum you need the five `DB_*` variables, `JWT_SECRET`, and
+    `NODE_ENV=development`.
+  </Step>
+
+  <Step title="Start the backend">
+    <CodeGroup>
+
+    ```bash Development (hot reload)
+    npm run dev
+    ```
+
+    ```bash Production-style
+    npm start
+    ```
+
+    </CodeGroup>
+
+    `npm run dev` uses **nodemon** and restarts the server on every file
+    change. `npm start` runs `node server.js` directly.
+
+    On startup you should see:
+
+    ```
+    ✅ Connected to PostgreSQL database
+    ✅ Server is running on http://192.168.x.x:5000
+    📊 Environment: development
+    🌐 Accessible from network devices. Socket.IO enabled.
+    ```
+
+    <Note>
+      The server logs a LAN IP address at startup. Use that address to access
+      the API from other devices on the same network (phones, tablets, other
+      computers).
+    </Note>
+  </Step>
+
+  <Step title="Install frontend dependencies">
+    Open a second terminal tab from the repository root:
+
+    <CodeGroup>
+
+    ```bash Terminal
+    cd novaleo-app
+    npm install
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Start the frontend">
+    <CodeGroup>
+
+    ```bash Terminal
+    npm start
+    ```
+
+    </CodeGroup>
+
+    The React dev server starts on port **3000** and binds to `0.0.0.0` (all
+    interfaces), making it reachable from LAN devices as well. API requests are
+    proxied to `http://localhost:5000` via the `"proxy"` field in
+    `novaleo-app/package.json` — no extra configuration required.
+  </Step>
+
+  <Step title="Open the app">
+    Navigate to [http://localhost:3000](http://localhost:3000) in your browser.
+
+    You can verify the backend is healthy independently at:
+
+    ```
+    http://localhost:5000/api/health
+    ```
+  </Step>
+</Steps>
+
+## ClamAV (optional file scanning)
+
+<AccordionGroup>
+  <Accordion title="Setting up ClamAV for attachment scanning">
+    Novaleo's upload pipeline saves files to a `quarantine/` directory first.
+    The `clamscan` Node.js package scans each file before moving it to
+    `uploads/`. Without ClamAV the scanning step is skipped (or will error,
+    depending on your configuration).
+
+    **Linux / macOS**
+
+    <CodeGroup>
+
+    ```bash Ubuntu / Debian
+    sudo apt-get install clamav clamav-daemon
+    sudo freshclam          # update virus definitions
+    sudo systemctl start clamav-daemon
+    ```
+
+    ```bash macOS (Homebrew)
+    brew install clamav
+    freshclam
+    ```
+
+    </CodeGroup>
+
+    **Windows**
+
+    Download the installer from [https://www.clamav.net/downloads](https://www.clamav.net/downloads).
+    The repository includes a `freshclam.conf` for reference — update
+    `DatabaseDirectory` to point to your local ClamAV database folder before
+    running `freshclam`.
+
+    After installation, confirm the daemon is running and accessible on the
+    default socket/port before starting the backend.
+  </Accordion>
+</AccordionGroup>

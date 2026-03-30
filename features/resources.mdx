@@ -1,0 +1,56 @@
+---
+title: "Resource Library"
+description: "Save and access file attachments shared in posts"
+---
+
+The Resource Library aggregates all file attachments from posts you have saved. Instead of hunting through the feed for a PDF or image someone shared, you can find everything in one place.
+
+<Note>
+  The Resource Library is derived entirely from your saved posts. Saving a post automatically makes its attachments available in your library. Unsaving a post removes those attachments from the library.
+</Note>
+
+## How to save resources
+
+<Steps>
+  <Step title="Find a post with attachments">
+    Browse the school feed or global feed and look for posts that include file attachments — images, PDFs, videos, or documents.
+  </Step>
+  <Step title="Save the post">
+    Click the bookmark icon on the post. A confirmation toast confirms the post has been saved. The post's attachments are now available in your Resource Library.
+  </Step>
+  <Step title="Open the Resource Library">
+    Navigate to the Resources page from the sidebar. Your saved files are listed and can be previewed or downloaded.
+  </Step>
+  <Step title="Remove a resource">
+    To remove files from the library, unsave the originating post. Click the bookmark icon again on the post, or find the post through your saved posts list.
+  </Step>
+</Steps>
+
+## Supported file types
+
+<CardGroup cols={2}>
+  <Card title="Documents & PDFs" icon="file-lines">
+    PDFs, Word, Excel, PowerPoint, text files, CSVs, ZIP archives, and other non-image, non-video files. These are the only types surfaced by the resources endpoint.
+  </Card>
+  <Card title="Images" icon="image">
+    JPEG, PNG, GIF, WebP, and other image formats. Stored in posts and viewable inline.
+  </Card>
+  <Card title="Videos" icon="video">
+    Video files processed via ffmpeg on upload, with a thumbnail generated automatically.
+  </Card>
+  <Card title="File availability" icon="circle-check">
+    Each file includes an `is_available` flag confirming the file still exists on disk.
+  </Card>
+</CardGroup>
+
+## API reference
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/resources/:userId/files` | List all file attachments from the user's saved posts |
+| `POST` | `/api/posts/:postId/save` | Save a post (adds attachments to the resource library) |
+| `DELETE` | `/api/posts/:postId/save` | Unsave a post (removes attachments from the resource library) |
+
+## Security
+
+All files are scanned by ClamAV at upload time. Files that fail the virus scan are rejected before they are stored, so every attachment in your Resource Library has already passed a security check.

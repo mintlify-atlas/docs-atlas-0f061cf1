@@ -1,0 +1,50 @@
+---
+title: "Introduction"
+description: "What Novaleo is and who it's for"
+---
+
+Novaleo is a full-stack social media platform built for students and educators. It provides a shared space to connect, post updates, collaborate in study groups, exchange messages, and share learning resources — all in one place.
+
+## Who it's for
+
+Novaleo is designed for:
+
+- **Students** who want to stay connected with classmates, discover study groups, and access shared learning materials.
+- **Teachers and educators** who want to share resources, broadcast announcements, and engage with students beyond the classroom.
+
+## Key features
+
+- **Dual feed** — switch between a school-scoped feed (posts from your institution) and a global feed (posts from all users).
+- **Study groups** — create or join groups with dedicated group feeds and real-time group chat.
+- **Direct messaging** — one-on-one conversations with real-time delivery via Socket.IO.
+- **Resource library** — upload and browse documents, PDFs, and other files scoped to schools or groups.
+- **Real-time notifications** — instant alerts for likes, comments, messages, and group activity.
+- **Dark mode** — system-aware theme toggle with persistent preference.
+
+## Tech stack
+
+| Layer     | Technology                                      |
+| --------- | ----------------------------------------------- |
+| Frontend  | React 19, React Router v7, Bootstrap 5          |
+| Backend   | Node.js, Express 5                              |
+| Database  | PostgreSQL 14+ (via `pg` Pool)                  |
+| Real-time | Socket.IO 4                                     |
+| Auth      | JWT + bcryptjs                                  |
+| Uploads   | multer + ClamAV (antivirus scanning)            |
+
+## Explore the docs
+
+<CardGroup cols={2}>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Get Novaleo running locally in under 10 minutes.
+  </Card>
+  <Card title="Architecture" icon="building" href="/architecture">
+    Understand how the backend and frontend are structured.
+  </Card>
+  <Card title="Core features" icon="star" href="/features/feed">
+    Learn how feeds, groups, messaging, and resources work.
+  </Card>
+  <Card title="API reference" icon="code" href="/api/overview">
+    Explore the REST API endpoints.
+  </Card>
+</CardGroup>

@@ -1,0 +1,107 @@
+---
+title: "Environment Variables"
+description: "Configure Novaleo's backend environment"
+---
+
+All environment variables are loaded from a `.env` file in `novaleo-backend/` via [dotenv](https://github.com/motdotla/dotenv). The backend will fail to start if required database variables are missing or if PostgreSQL is unreachable.
+
+## Sample `.env` file
+
+```bash novaleo-backend/.env
+# Server
+PORT=5000
+NODE_ENV=development
+
+# PostgreSQL
+DB_USER=postgres
+DB_HOST=localhost
+DB_NAME=novaleo
+DB_PASSWORD=your_password_here
+DB_PORT=5432
+
+# Auth
+JWT_SECRET=replace_with_a_long_random_secret
+
+# CORS / Origins
+FRONTEND_URL=http://localhost:3000
+ALLOWED_ORIGINS=
+ALLOW_TUNNEL_ORIGINS=true
+ALLOW_LAN_ORIGINS=true
+```
+
+## Server
+
+<ParamField path="PORT" type="number" default="5000">
+  The port the Express/HTTP server listens on. Override when running multiple
+  services on the same host.
+</ParamField>
+
+<ParamField path="NODE_ENV" type="string" default="development">
+  Runtime environment. Accepted values are `development` and `production`.
+  Setting `development` enables per-request logging and includes error details
+  in API error responses.
+</ParamField>
+
+## Database
+
+These variables are passed directly to the `pg` connection pool in
+`src/config/database.js`. All five are required — the server calls
+`process.exit(1)` if the initial connection fails.
+
+<ParamField path="DB_USER" type="string" required>
+  PostgreSQL username (e.g. `postgres`).
+</ParamField>
+
+<ParamField path="DB_HOST" type="string" required>
+  Hostname or IP address of the PostgreSQL server (e.g. `localhost` or a
+  managed-service endpoint).
+</ParamField>
+
+<ParamField path="DB_NAME" type="string" required>
+  Name of the PostgreSQL database to connect to.
+</ParamField>
+
+<ParamField path="DB_PASSWORD" type="string" required>
+  Password for the PostgreSQL user.
+</ParamField>
+
+<ParamField path="DB_PORT" type="number" required default="5432">
+  Port PostgreSQL is listening on.
+</ParamField>
+
+## Authentication
+
+<ParamField path="JWT_SECRET" type="string" required>
+  Secret key used to sign and verify JWT tokens. Must be a long, random,
+  unpredictable string in production. Rotating this value invalidates all
+  existing sessions.
+</ParamField>
+
+## CORS and origins
+
+The backend builds its allowed-origin list from the variables below and then
+applies the same list to both Express CORS middleware and Socket.IO.
+
+<ParamField path="FRONTEND_URL" type="string">
+  Comma-separated list of explicitly allowed frontend origins
+  (e.g. `https://app.novaleo.com`). Added to the allow-list on top of
+  `http://localhost:3000` and `http://127.0.0.1:3000`, which are always
+  permitted.
+</ParamField>
+
+<ParamField path="ALLOWED_ORIGINS" type="string">
+  Additional comma-separated origins to allow. Useful for staging URLs or
+  internal tooling that is not the primary frontend.
+</ParamField>
+
+<ParamField path="ALLOW_TUNNEL_ORIGINS" type="string" default="true">
+  Set to `false` to block ngrok (`*.ngrok-free.dev`, `*.ngrok.io`) and
+  Cloudflare Tunnel (`*.trycloudflare.com`) origins. Defaults to `true` so
+  development tunnels work out of the box. **Set to `false` in production.**
+</ParamField>
+
+<ParamField path="ALLOW_LAN_ORIGINS" type="string" default="true">
+  Set to `false` to block LAN origins such as `http://192.168.x.x:3000`,
+  `http://10.x.x.x:3000`, and `http://172.16–31.x.x:3000`. Defaults to `true`
+  for local network testing. **Set to `false` in production.**
+</ParamField>

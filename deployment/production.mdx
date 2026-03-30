@@ -1,0 +1,208 @@
+---
+title: "Production Deployment"
+description: "Deploy Novaleo to a production environment"
+---
+
+## Environment configuration
+
+Before deploying, set the following variables in your production environment (or a `.env` file that is **not** committed to source control):
+
+```bash Production .env
+NODE_ENV=production
+PORT=5000
+
+# Strong random secret — see warning below
+JWT_SECRET=<64-character-random-string>
+
+# Your public frontend URL(s)
+FRONTEND_URL=https://app.novaleo.com
+
+# Disable tunnel and LAN origins
+ALLOW_TUNNEL_ORIGINS=false
+ALLOW_LAN_ORIGINS=false
+
+# PostgreSQL — use a managed service endpoint in production
+DB_USER=novaleo_prod
+DB_HOST=your-db-host.example.com
+DB_NAME=novaleo
+DB_PASSWORD=<strong-db-password>
+DB_PORT=5432
+```
+
+<Warning>
+  Change `JWT_SECRET` to a long, random, unpredictable value before going live.
+  Any string used in development or found in version control is compromised.
+  Rotating the secret invalidates all active sessions.
+</Warning>
+
+Setting `ALLOW_TUNNEL_ORIGINS=false` and `ALLOW_LAN_ORIGINS=false` ensures only
+the origins listed in `FRONTEND_URL` and `ALLOWED_ORIGINS` are accepted by both
+the Express CORS middleware and Socket.IO.
+
+## Build the frontend
+
+```bash Terminal
+cd novaleo-app
+npm run build
+```
+
+This creates an optimized static bundle in `novaleo-app/build/`. The output can
+be served by Express, a CDN, or a dedicated web server such as nginx.
+
+<Note>
+  The backend does **not** serve the React build automatically. You must either
+  add Express static-file serving (see the accordion below) or deploy the
+  `build/` directory to a separate static host (Vercel, Netlify, S3 + CloudFront,
+  nginx, etc.) and point `FRONTEND_URL` at that host.
+</Note>
+
+## Start the backend
+
+```bash Terminal
+cd novaleo-backend
+npm start
+```
+
+`npm start` runs `node server.js` directly (no nodemon). Use a process manager
+such as **PM2** or a systemd service to keep the process alive and restart it
+on failure.
+
+<CodeGroup>
+
+```bash PM2
+npm install -g pm2
+pm2 start server.js --name novaleo-backend
+pm2 save
+pm2 startup
+```
+
+```bash systemd service (example)
+# /etc/systemd/system/novaleo-backend.service
+[Unit]
+Description=Novaleo backend
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/novaleo/novaleo-backend
+ExecStart=/usr/bin/node server.js
+Restart=always
+EnvironmentFile=/opt/novaleo/novaleo-backend/.env
+
+[Install]
+WantedBy=multi-user.target
+```
+
+</CodeGroup>
+
+## Static file uploads
+
+Uploaded attachments are stored under `novaleo-backend/uploads/` and served by
+Express at the `/uploads/` path:
+
+```
+GET http://your-backend/uploads/<filename>
+```
+
+Ensure the `uploads/` and `quarantine/` directories exist and are writable by
+the process user. The backend creates them automatically on first run if they
+are missing.
+
+In production, consider mounting a persistent volume or object-storage bucket
+at the `uploads/` path so files survive container restarts and re-deployments.
+
+## Database
+
+Use a managed PostgreSQL service (AWS RDS, Supabase, Railway, Neon, etc.) and
+supply the connection details via the `DB_*` environment variables. The backend
+uses a `pg` connection pool — default pool settings apply unless you extend
+`src/config/database.js` with explicit `max`, `idleTimeoutMillis`, and
+`connectionTimeoutMillis` values.
+
+The pool emits an unhandled error and calls `process.exit(-1)` on unexpected
+idle-client errors, so ensure your database connection is stable and the
+credentials have the correct privileges.
+
+## Socket.IO
+
+Socket.IO is configured with:
+
+| Setting | Value |
+|---|---|
+| Transports | `websocket`, `polling` |
+| `pingInterval` | 25 000 ms |
+| `pingTimeout` | 20 000 ms |
+| Upgrade | enabled |
+
+Ensure your load balancer or reverse proxy supports WebSocket upgrades
+(pass `Connection: upgrade` and `Upgrade: websocket` headers through). Sticky
+sessions are required if you run multiple backend instances behind a load
+balancer, because Socket.IO room state is held in memory.
+
+## Serving the React build
+
+<AccordionGroup>
+  <Accordion title="Option A: Express static serving">
+    Add the following to `server.js` **after** the API routes and **before** the
+    404 handler to have Express serve the React build from the same process:
+
+    ```javascript server.js
+    const path = require("path");
+
+    // Serve React build
+    app.use(express.static(path.join(__dirname, "../novaleo-app/build")));
+
+    // Fallback to index.html for client-side routing
+    app.get("*", (req, res) => {
+      res.sendFile(path.join(__dirname, "../novaleo-app/build", "index.html"));
+    });
+    ```
+
+    With this approach the frontend and backend share the same origin, so
+    `FRONTEND_URL` should be set to the same URL as the backend.
+  </Accordion>
+
+  <Accordion title="Option B: nginx reverse proxy">
+    A common pattern is to run the Node.js backend on an internal port and let
+    nginx handle TLS termination, static files, and WebSocket proxying.
+
+    ```nginx /etc/nginx/sites-available/novaleo
+    server {
+        listen 443 ssl;
+        server_name app.novaleo.com;
+
+        ssl_certificate     /etc/letsencrypt/live/app.novaleo.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/app.novaleo.com/privkey.pem;
+
+        # Serve the React build
+        root /opt/novaleo/novaleo-app/build;
+        index index.html;
+
+        # Client-side routing fallback
+        location / {
+            try_files $uri $uri/ /index.html;
+        }
+
+        # Proxy API and Socket.IO to the backend
+        location /api/ {
+            proxy_pass http://127.0.0.1:5000;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+
+        location /socket.io/ {
+            proxy_pass http://127.0.0.1:5000;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+            proxy_set_header Host $host;
+        }
+
+        # Serve uploaded files
+        location /uploads/ {
+            alias /opt/novaleo/novaleo-backend/uploads/;
+        }
+    }
+    ```
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,149 @@
+---
+title: "Architecture"
+description: "How Novaleo is structured under the hood"
+---
+
+Novaleo is a two-part monorepo: a React SPA (`novaleo-app/`) and an Express REST API with Socket.IO (`novaleo-backend/`). The two communicate over HTTP and WebSocket on the same host.
+
+<CardGroup cols={2}>
+  <Card title="Frontend" icon="monitor">
+    React 19 SPA with lazy-loaded pages, React Router v7, Bootstrap 5, and Socket.IO client.
+  </Card>
+  <Card title="Backend" icon="server">
+    Express 5 API with PostgreSQL (pg Pool), Socket.IO 4, JWT auth, and multer file uploads.
+  </Card>
+  <Card title="Database" icon="database">
+    PostgreSQL 14+ accessed via a `pg` connection pool. Connection config is in `src/config/database.js`.
+  </Card>
+  <Card title="Real-time" icon="bolt">
+    Socket.IO handles live messaging and notifications. The server instance is shared with Express via `app.set("io", io)`.
+  </Card>
+</CardGroup>
+
+## Backend
+
+### Stack
+
+| Package         | Version  | Purpose                              |
+| --------------- | -------- | ------------------------------------ |
+| `express`       | ^5.1.0   | HTTP server and routing              |
+| `pg`            | ^8.16.3  | PostgreSQL client (Pool)             |
+| `socket.io`     | ^4.8.3   | WebSocket server                     |
+| `jsonwebtoken`  | ^9.0.2   | JWT issuance and verification        |
+| `bcryptjs`      | ^3.0.3   | Password hashing                     |
+| `multer`        | ^2.0.2   | Multipart file upload handling       |
+| `clamscan`      | ^2.4.0   | ClamAV antivirus scanning            |
+| `dotenv`        | ^17.2.3  | Environment variable loading         |
+| `nodemon`       | ^3.1.11  | Dev auto-restart (devDependency)     |
+
+### Directory structure
+
+```
+novaleo-backend/
+├── server.js              # Express app, CORS config, Socket.IO setup
+└── src/
+    ├── config/
+    │   ├── database.js    # pg Pool configuration and connection test
+    │   └── upload.js      # multer storage configuration
+    ├── controllers/
+    │   ├── authController.js
+    │   ├── postController.js
+    │   ├── profileController.js
+    │   ├── groupController.js
+    │   ├── messageController.js
+    │   ├── notificationController.js
+    │   ├── resourceController.js
+    │   └── attachmentController.js
+    ├── middlewares/
+    │   └── fileScanner.js # ClamAV antivirus middleware
+    └── routes/            # one file per resource (mirrors controllers)
+```
+
+### CORS policy
+
+The backend allows origins from several categories, all configurable via environment variables:
+
+- **Explicit origins**: `http://localhost:3000`, `http://127.0.0.1:3000`, plus any values in `FRONTEND_URL` and `ALLOWED_ORIGINS`.
+- **LAN origins**: `192.168.x.x:3000`, `10.x.x.x:3000`, and RFC 1918 ranges (enabled by default, disable with `ALLOW_LAN_ORIGINS=false`).
+- **Tunnel origins**: `*.ngrok-free.dev`, `*.ngrok.io`, `*.trycloudflare.com` (enabled by default, disable with `ALLOW_TUNNEL_ORIGINS=false`).
+
+### Socket.IO events
+
+The server uses a single `io` namespace. Two events are handled after connection:
+
+| Event           | Payload   | Description                                                   |
+| --------------- | --------- | ------------------------------------------------------------- |
+| `register_user` | `userId`  | Joins the socket to a personal room named by the user's ID. Used to deliver direct notifications. |
+| `join_group`    | `groupId` | Joins the socket to a room named `group_<groupId>`. Used for real-time group chat. |
+
+### File upload flow
+
+1. Request hits a route protected by the `multer` middleware — the file is buffered/stored to disk.
+2. The `fileScanner.js` middleware scans the file with ClamAV.
+3. If the scan passes, the file is saved under `uploads/` in the backend root.
+4. The `uploads/` directory is served as static assets at `/uploads` (see `server.js:79`).
+
+<Warning>
+  ClamAV must be installed and running on the host for file uploads to work. Without it, the `clamscan` middleware will throw an error.
+</Warning>
+
+## Frontend
+
+### Stack
+
+| Package              | Version   | Purpose                               |
+| -------------------- | --------- | ------------------------------------- |
+| `react`              | ^19.2.0   | UI rendering                          |
+| `react-router-dom`   | ^7.9.6    | Client-side routing (React Router v7) |
+| `bootstrap`          | ^5.3.8    | CSS framework                         |
+| `react-bootstrap`    | ^2.10.10  | Bootstrap React components            |
+| `socket.io-client`   | ^4.8.3    | WebSocket client                      |
+| `react-leaflet`      | ^5.0.0    | Interactive maps (react-leaflet + leaflet) |
+| `pdfjs-dist`         | ^5.4.624  | In-browser PDF rendering              |
+| `emoji-picker-react` | ^4.18.0   | Emoji picker for messages             |
+
+### Directory structure
+
+```
+novaleo-app/src/
+├── App.js                 # Router, lazy loading, dark mode, context providers
+├── pages/
+│   ├── register/          # Registration and login
+│   ├── profile-setup/     # Post-registration profile completion
+│   ├── home/              # Global and school feed (homePage)
+│   ├── profile/           # Own profile and profile lookup by userId/username
+│   ├── messages/          # Direct messaging
+│   ├── groups/            # Groups list
+│   ├── group/             # Individual group page with group feed and chat
+│   ├── resources/         # Resource library
+│   ├── settings/          # Account settings
+│   └── edit-profile/      # Edit profile page
+├── components/            # PostCard, Sidebar, TopNavbar, CreatePost, CommentsModal,
+│                          #   SkeletonLoader, ChunkErrorBoundary, GlobalScrollTopButton, etc.
+├── contexts/
+│   ├── ToastContext.js    # Global toast/snackbar notifications
+│   └── NotificationContext.js  # Real-time notification state via Socket.IO
+├── hooks/
+│   └── useDarkMode.js     # Dark mode toggle with persistent preference
+└── utils/
+    └── lazyRetry.js       # Retries failed dynamic imports (chunk load errors)
+```
+
+### Routing
+
+All pages are lazy-loaded using `React.lazy` wrapped in `lazyRetry` to handle transient chunk load failures. A `<Suspense>` boundary shows a route-aware skeleton while the chunk loads. The root path `/` redirects to `/auth`.
+
+| Route                  | Page                  |
+| ---------------------- | --------------------- |
+| `/auth`, `/login`, `/register` | `RegisterPage` |
+| `/profile-setup`       | `ProfileSetupPage`    |
+| `/school`, `/global`   | `GlobalPage` (feed)   |
+| `/profile`             | `ProfilePage`         |
+| `/profile/:userId`     | `ProfilePage`         |
+| `/profile/u/:username` | `ProfileLookupPage`   |
+| `/profile/edit`        | `EditProfilePage`     |
+| `/messages`            | `MessagesPage`        |
+| `/groups`              | `GroupsPage`          |
+| `/group/:groupId`      | `GroupPage`           |
+| `/resources`           | `ResourcesPage`       |
+| `/settings`            | `SettingsPage`        |

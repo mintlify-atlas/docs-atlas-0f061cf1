@@ -1,0 +1,180 @@
+---
+title: "Notifications"
+description: "Manage user notifications"
+---
+
+<Note>
+  Notifications are also delivered in real time via Socket.IO. When a notification is created, a `notification_created` event is emitted to the recipient's personal room (identified by their user ID string). The event payload matches the notification object shape described below.
+</Note>
+
+## Get notifications
+
+`GET /api/notifications/:userId`
+
+Returns the most recent notifications for a user, ordered newest first. Capped at 200 results.
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required>
+  ID of the user whose notifications to retrieve.
+</ParamField>
+
+**Response**
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="notifications" type="object[]">
+  <Expandable title="notification object">
+    <ResponseField name="id" type="number" />
+    <ResponseField name="type" type="string">
+      Notification category (e.g. `message`, `group_message`, `group_event`, `group_event_rsvp`).
+    </ResponseField>
+    <ResponseField name="title" type="string">Primary notification text.</ResponseField>
+    <ResponseField name="preview" type="string">Short content preview, or `null`.</ResponseField>
+    <ResponseField name="senderName" type="string">Display name of the actor, or `null`.</ResponseField>
+    <ResponseField name="senderUsername" type="string">Username of the actor, or `null`.</ResponseField>
+    <ResponseField name="senderAvatarUrl" type="string">Avatar URL of the actor, or `null`.</ResponseField>
+    <ResponseField name="userId" type="number">Related user ID (actor or related user), or `null`.</ResponseField>
+    <ResponseField name="postId" type="number">Associated post ID, or `null`.</ResponseField>
+    <ResponseField name="groupId" type="number">Associated group ID, or `null`.</ResponseField>
+    <ResponseField name="groupName" type="string">Name of the associated group, or `null`.</ResponseField>
+    <ResponseField name="isRead" type="boolean">Whether the notification has been read.</ResponseField>
+    <ResponseField name="timestamp" type="string">ISO 8601 creation timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="unreadCount" type="number">
+  Total count of unread notifications in the result set.
+</ResponseField>
+
+---
+
+## Create a notification
+
+`POST /api/notifications`
+
+Creates a new notification for a user and delivers it via Socket.IO.
+
+**Body**
+
+<ParamField body="recipient_user_id" type="string" required>
+  ID of the user who will receive the notification.
+</ParamField>
+
+<ParamField body="type" type="string" required>
+  Notification type string (e.g. `message`, `group_event`).
+</ParamField>
+
+<ParamField body="title" type="string" required>
+  Primary notification text shown to the user.
+</ParamField>
+
+<ParamField body="preview" type="string">
+  Optional short content preview.
+</ParamField>
+
+<ParamField body="actor_user_id" type="string">
+  ID of the user who triggered the notification.
+</ParamField>
+
+<ParamField body="related_user_id" type="string">
+  ID of an additional related user.
+</ParamField>
+
+<ParamField body="post_id" type="string">
+  ID of a related post.
+</ParamField>
+
+<ParamField body="group_id" type="string">
+  ID of a related group.
+</ParamField>
+
+<ParamField body="sender_name" type="string">
+  Display name of the sender.
+</ParamField>
+
+**Response** — `201 Created`
+
+<ResponseField name="success" type="boolean" required />
+<ResponseField name="notification" type="object">
+  The created notification object, in the same shape returned by [Get notifications](#get-notifications).
+</ResponseField>
+
+---
+
+## Mark a notification as read
+
+`PUT /api/notifications/:notificationId/read`
+
+Marks a single notification as read. Only the recipient may mark their own notification.
+
+**Path parameters**
+
+<ParamField path="notificationId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  Must match the notification's recipient.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+
+---
+
+## Mark all notifications as read
+
+`PUT /api/notifications/read-all/:userId`
+
+Marks every unread notification for the user as read in a single operation.
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required>
+  ID of the user.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+
+---
+
+## Delete a notification
+
+`DELETE /api/notifications/:notificationId`
+
+Permanently deletes a single notification. Only the recipient may delete their own notification.
+
+**Path parameters**
+
+<ParamField path="notificationId" type="string" required />
+
+**Body**
+
+<ParamField body="user_id" type="string" required>
+  Must match the notification's recipient.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />
+
+---
+
+## Clear all notifications
+
+`DELETE /api/notifications/clear/:userId`
+
+Permanently deletes all notifications for a user.
+
+**Path parameters**
+
+<ParamField path="userId" type="string" required>
+  ID of the user whose notifications should be cleared.
+</ParamField>
+
+**Response** — `200 OK`
+
+<ResponseField name="success" type="boolean" required />

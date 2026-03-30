@@ -1,0 +1,211 @@
+---
+title: "Authentication"
+description: "Register, log in, and use your JWT token to access Novaleo"
+---
+
+Novaleo uses a two-step registration flow followed by JWT-based authentication. This guide walks you through creating an account, logging in, and making authenticated requests.
+
+## Reference data
+
+Before registering, you can fetch the lists of schools and subjects to populate your registration form.
+
+<CodeGroup>
+
+```javascript Fetch schools
+const response = await fetch('/api/auth/schools');
+const { schools } = await response.json();
+// schools: [{ id, name, city, country }, ...]
+```
+
+```javascript Fetch subjects
+const response = await fetch('/api/auth/subjects');
+const { subjects } = await response.json();
+// subjects: [{ id, name }, ...]
+```
+
+</CodeGroup>
+
+## Registering an account
+
+Registration happens in two steps. The first validates that your username and email are available before any data is saved. The second creates your account with your full profile.
+
+<Steps>
+  <Step title="Validate username and email">
+    Call `POST /api/auth/validate-registration` with your chosen username and email. This checks availability without creating a record.
+
+    ```javascript
+    const response = await fetch('/api/auth/validate-registration', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'janedoe',
+        email: 'jane@university.edu'
+      })
+    });
+
+    const data = await response.json();
+    // { success: true, message: 'Validation successful' }
+    ```
+
+    If the username or email is already taken, the response includes a `field` property identifying which one conflicts.
+
+    ```json
+    { "error": "Email already exists", "field": "email" }
+    ```
+  </Step>
+
+  <Step title="Complete registration">
+    Call `POST /api/auth/register-complete` with your personal details and profile information. This creates your account and returns a JWT token.
+
+    <CodeGroup>
+
+    ```javascript Request
+    const response = await fetch('/api/auth/register-complete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Jane',
+        surname: 'Doe',
+        username: 'janedoe',
+        email: 'jane@university.edu',
+        password: 'mysecretpassword',
+        school: 3,
+        role: 'student',
+        class: '12th Grade',
+        subjects: ['Mathematics', 'Physics'],
+        bio: 'Interested in applied sciences.'
+      })
+    });
+
+    const data = await response.json();
+    ```
+
+    ```json Response
+    {
+      "success": true,
+      "message": "Registration completed successfully",
+      "user": {
+        "id": 42,
+        "name": "Jane",
+        "surname": "Doe",
+        "username": "janedoe",
+        "email": "jane@university.edu",
+        "role": "student",
+        "school_id": 3,
+        "class": "12th Grade",
+        "bio": "Interested in applied sciences.",
+        "subjects": ["Mathematics", "Physics"],
+        "verified": null
+      },
+      "token": "<jwt>"
+    }
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Save the token">
+    Store the returned token and username in `localStorage` so they persist across page loads.
+
+    ```javascript
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('user', JSON.stringify(data.user.username));
+    ```
+
+    <Note>
+      The app stores the logged-in username under the `user` key and the JWT under the `token` key in `localStorage`. Profile lookups use the stored username to call `GET /api/profile/user/:username`.
+    </Note>
+  </Step>
+</Steps>
+
+### Registration field reference
+
+| Field            | Required | Constraints                                              |
+| ---------------- | -------- | -------------------------------------------------------- |
+| `name`           | Yes      | Max 100 characters                                       |
+| `surname`        | Yes      | Max 100 characters                                       |
+| `username`       | Yes      | 3–50 characters, stored lowercase                        |
+| `email`          | Yes      | Valid email format, max 100 characters, stored lowercase |
+| `password`       | Yes      | Min 6 characters                                         |
+| `school`         | Yes      | Numeric school ID from `GET /api/auth/schools`           |
+| `role`           | Yes      | `student`, `teacher`, or `ex-student`                    |
+| `class`          | Conditional | Required for `student`; optional label for `teacher`  |
+| `graduationYear` | Conditional | Required for `ex-student` (stored as "Class of YYYY") |
+| `subjects`       | No       | Array of subject IDs; optional for all roles             |
+| `bio`            | No       | Short profile biography                                  |
+
+## Logging in
+
+Call `POST /api/auth/login` with your email (or username) and password. A successful response returns a JWT token valid for 7 days.
+
+<CodeGroup>
+
+```javascript Request
+const response = await fetch('/api/auth/login', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    email: 'jane@university.edu', // also accepts username
+    password: 'mysecretpassword'
+  })
+});
+
+const data = await response.json();
+localStorage.setItem('token', data.token);
+localStorage.setItem('user', JSON.stringify(data.user.username));
+```
+
+```json Response
+{
+  "success": true,
+  "message": "Login successful",
+  "user": {
+    "id": 42,
+    "name": "Jane",
+    "surname": "Doe",
+    "username": "janedoe",
+    "email": "jane@university.edu",
+    "role": "student",
+    "avatar_url": "/uploads/abc123.jpg",
+    "school_id": 3,
+    "class": "12th Grade",
+    "bio": "Interested in applied sciences.",
+    "subjects": ["Mathematics", "Physics"]
+  },
+  "token": "<jwt>"
+}
+```
+
+</CodeGroup>
+
+<Warning>
+  If your account has been banned, the API returns `403` with `"Account has been banned"`. Contact support if you believe this is an error.
+</Warning>
+
+## Making authenticated requests
+
+Include your token in the `Authorization` header on every request that requires authentication.
+
+```javascript
+const token = localStorage.getItem('token');
+
+const response = await fetch('/api/some/protected/endpoint', {
+  headers: {
+    'Authorization': `Bearer ${token}`,
+    'Content-Type': 'application/json'
+  }
+});
+```
+
+### Token details
+
+| Property   | Value                                    |
+| ---------- | ---------------------------------------- |
+| Algorithm  | JWT (HS256)                              |
+| Expires    | 7 days after issue                       |
+| Payload    | `userId`, `email`, `username`            |
+| Storage    | `localStorage` key `token`              |
+
+<Tip>
+  Tokens do not refresh automatically. If a request returns `401`, prompt the user to log in again to obtain a new token.
+</Tip>

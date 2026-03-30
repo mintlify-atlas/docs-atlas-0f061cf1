@@ -1,0 +1,300 @@
+---
+title: "Authentication"
+description: "Register, log in, and fetch reference data"
+---
+
+Novaleo uses JWT-based authentication. After a successful login or registration, you receive a token that you should include as a `Bearer` token in the `Authorization` header for protected requests.
+
+Tokens expire after **7 days**.
+
+---
+
+## POST /api/auth/validate-registration
+
+Check whether a username and email are available before submitting the full registration form. Run this on step one of the registration flow to give users immediate feedback.
+
+### Request body
+
+<ParamField body="username" type="string" required>
+  Desired username. Must be 50 characters or fewer. Stored in lowercase.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Desired email address. Must be 100 characters or fewer. Stored in lowercase.
+</ParamField>
+
+### Response
+
+<ResponseField name="success" type="boolean">
+  `true` when both values are available.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Human-readable confirmation string (e.g. `"Validation successful"`).
+</ResponseField>
+
+On conflict, the response is `400` with:
+
+<ResponseField name="error" type="string">
+  Description of the conflict (e.g. `"Email already exists"`).
+</ResponseField>
+
+<ResponseField name="field" type="string">
+  Which field caused the conflict — `"email"` or `"username"`.
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url http://localhost:5000/api/auth/validate-registration \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "username": "alex_doe",
+    "email": "alex@example.com"
+  }'
+```
+
+</CodeGroup>
+
+---
+
+## POST /api/auth/register-complete
+
+Create an account with a full profile. This is the final step of the two-step registration flow.
+
+### Request body
+
+<ParamField body="name" type="string" required>
+  First name. Max 100 characters.
+</ParamField>
+
+<ParamField body="surname" type="string" required>
+  Last name. Max 100 characters.
+</ParamField>
+
+<ParamField body="username" type="string" required>
+  Unique username. Max 50 characters. Stored in lowercase.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Valid email address. Max 100 characters. Stored in lowercase.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Account password. Minimum 6 characters. Stored as a bcrypt hash.
+</ParamField>
+
+<ParamField body="school" type="number" required>
+  ID of the user's school. Use [`GET /api/auth/schools`](#get-apiauthschools) to retrieve valid IDs.
+</ParamField>
+
+<ParamField body="role" type="string" required>
+  User role. One of `student`, `teacher`, or `ex-student`.
+</ParamField>
+
+<ParamField body="class" type="string">
+  Current class or form. Required when `role` is `student`. Max 45 characters.
+</ParamField>
+
+<ParamField body="graduationYear" type="string">
+  Four-digit graduation year. Required when `role` is `ex-student`. Stored as `"Class of YYYY"`.
+</ParamField>
+
+<ParamField body="subjects" type="string[]">
+  Array of subject IDs the user studies or teaches. Defaults to an empty array.
+</ParamField>
+
+<ParamField body="bio" type="string">
+  Short profile biography. Optional.
+</ParamField>
+
+### Response `201`
+
+<ResponseField name="success" type="boolean">
+  `true` on successful account creation.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  `"Registration completed successfully"`
+</ResponseField>
+
+<ResponseField name="token" type="string">
+  Signed JWT. Expires in 7 days.
+</ResponseField>
+
+<ResponseField name="user" type="object">
+  <Expandable title="properties">
+    <ResponseField name="id" type="number">User ID.</ResponseField>
+    <ResponseField name="name" type="string">First name.</ResponseField>
+    <ResponseField name="surname" type="string">Last name.</ResponseField>
+    <ResponseField name="username" type="string">Lowercase username.</ResponseField>
+    <ResponseField name="email" type="string">Lowercase email.</ResponseField>
+    <ResponseField name="role" type="string">Assigned role.</ResponseField>
+    <ResponseField name="school_id" type="number">Associated school ID.</ResponseField>
+    <ResponseField name="class" type="string">Class string (null for teachers without a class).</ResponseField>
+    <ResponseField name="bio" type="string">Profile bio.</ResponseField>
+    <ResponseField name="subjects" type="string[]">Subject IDs.</ResponseField>
+    <ResponseField name="verified" type="boolean">
+      Verification status. `false` for teachers (pending review), `null` for students.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url http://localhost:5000/api/auth/register-complete \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "name": "Alex",
+    "surname": "Doe",
+    "username": "alex_doe",
+    "email": "alex@example.com",
+    "password": "s3cur3pass",
+    "school": 3,
+    "role": "student",
+    "class": "12A",
+    "subjects": [1, 4, 7],
+    "bio": "Loves maths and coffee."
+  }'
+```
+
+</CodeGroup>
+
+---
+
+## POST /api/auth/login
+
+Authenticate an existing account and receive a JWT token.
+
+You can log in with either an email address or a username — both are accepted in the `email` field.
+
+### Request body
+
+<ParamField body="email" type="string" required>
+  The account's email address **or** username.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Account password.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on successful authentication.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  `"Login successful"`
+</ResponseField>
+
+<ResponseField name="token" type="string">
+  Signed JWT. Expires in 7 days.
+</ResponseField>
+
+<ResponseField name="user" type="object">
+  <Expandable title="properties">
+    <ResponseField name="id" type="number">User ID.</ResponseField>
+    <ResponseField name="name" type="string">First name.</ResponseField>
+    <ResponseField name="surname" type="string">Last name.</ResponseField>
+    <ResponseField name="username" type="string">Username.</ResponseField>
+    <ResponseField name="email" type="string">Email address.</ResponseField>
+    <ResponseField name="role" type="string">User role.</ResponseField>
+    <ResponseField name="avatar_url" type="string">Profile avatar path.</ResponseField>
+    <ResponseField name="school_id" type="number">Associated school ID.</ResponseField>
+    <ResponseField name="class" type="string">Class or form.</ResponseField>
+    <ResponseField name="bio" type="string">Profile bio.</ResponseField>
+    <ResponseField name="subjects" type="string[]">Subject IDs.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<Warning>
+  A `403` response with `"Account has been banned"` is returned if the account has been suspended.
+</Warning>
+
+<CodeGroup>
+
+```bash cURL (email)
+curl --request POST \
+  --url http://localhost:5000/api/auth/login \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "email": "alex@example.com",
+    "password": "s3cur3pass"
+  }'
+```
+
+```bash cURL (username)
+curl --request POST \
+  --url http://localhost:5000/api/auth/login \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "email": "alex_doe",
+    "password": "s3cur3pass"
+  }'
+```
+
+</CodeGroup>
+
+---
+
+## GET /api/auth/schools
+
+Fetch the list of registered schools. Use this to populate a school dropdown during registration.
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="schools" type="object[]">
+  <Expandable title="properties">
+    <ResponseField name="id" type="number">School ID.</ResponseField>
+    <ResponseField name="name" type="string">School name.</ResponseField>
+    <ResponseField name="city" type="string">City.</ResponseField>
+    <ResponseField name="country" type="string">Country.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url http://localhost:5000/api/auth/schools
+```
+
+</CodeGroup>
+
+---
+
+## GET /api/auth/subjects
+
+Fetch the list of available subjects. Use this to populate a subject picker during registration or profile setup.
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="subjects" type="object[]">
+  <Expandable title="properties">
+    <ResponseField name="id" type="number">Subject ID.</ResponseField>
+    <ResponseField name="name" type="string">Subject name.</ResponseField>
+    <ResponseField name="created_at" type="string">ISO 8601 timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url http://localhost:5000/api/auth/subjects
+```
+
+</CodeGroup>

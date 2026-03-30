@@ -1,0 +1,398 @@
+---
+title: "Profiles"
+description: "View, update, search, and follow user profiles"
+---
+
+Profile endpoints let you retrieve full user information, update profile data including avatar and banner images, search for users, and manage follow relationships.
+
+---
+
+## GET /api/profile/:userId
+
+Retrieve a user's complete profile by their numeric ID. Optionally pass `currentUserId` to include follow relationship information.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  ID of the user whose profile to retrieve.
+</ParamField>
+
+### Query parameters
+
+<ParamField query="currentUserId" type="number">
+  ID of the requesting user. When provided, the response includes `isFollowing`, `isFollower`, and `isFriend` fields.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="profile object">
+    <ResponseField name="id" type="number">User ID.</ResponseField>
+    <ResponseField name="name" type="string">First name.</ResponseField>
+    <ResponseField name="surname" type="string">Last name.</ResponseField>
+    <ResponseField name="username" type="string">Username.</ResponseField>
+    <ResponseField name="email" type="string">Email address.</ResponseField>
+    <ResponseField name="avatar_url" type="string">Avatar image path (nullable).</ResponseField>
+    <ResponseField name="bio" type="string">Profile biography (nullable).</ResponseField>
+    <ResponseField name="role" type="string">User role: `student`, `teacher`, or `ex-student`.</ResponseField>
+    <ResponseField name="class" type="string">Class or form string (nullable).</ResponseField>
+    <ResponseField name="subjects" type="string[]">Array of subject IDs.</ResponseField>
+    <ResponseField name="school" type="object">
+      <Expandable title="properties">
+        <ResponseField name="id" type="number">School ID.</ResponseField>
+        <ResponseField name="name" type="string">School name.</ResponseField>
+        <ResponseField name="city" type="string">City.</ResponseField>
+        <ResponseField name="country" type="string">Country.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="stats" type="object">
+      <Expandable title="properties">
+        <ResponseField name="posts" type="number">Number of posts authored.</ResponseField>
+        <ResponseField name="followers" type="number">Number of followers.</ResponseField>
+        <ResponseField name="following" type="number">Number of users followed.</ResponseField>
+      </Expandable>
+    </ResponseField>
+    <ResponseField name="isFollowing" type="boolean">Whether `currentUserId` follows this user. Only present when `currentUserId` is supplied.</ResponseField>
+    <ResponseField name="isFollower" type="boolean">Whether this user follows `currentUserId`. Only present when `currentUserId` is supplied.</ResponseField>
+    <ResponseField name="isFriend" type="boolean">Mutual follow status (`isFollowing && isFollower`). Only present when `currentUserId` is supplied.</ResponseField>
+    <ResponseField name="joinDate" type="string">ISO 8601 account creation timestamp.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+Returns `404` if no user with the given ID exists.
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url 'http://localhost:5000/api/profile/42?currentUserId=7'
+```
+
+</CodeGroup>
+
+---
+
+## GET /api/profile/user/:username
+
+Retrieve a user's profile by their username. Returns the same profile structure as the ID-based endpoint, with the addition of `banner_url`. Does not include follow relationship fields.
+
+### Path parameters
+
+<ParamField path="username" type="string" required>
+  The user's username (case-insensitive lookup).
+</ParamField>
+
+### Response `200`
+
+Same shape as `GET /api/profile/:userId` with the addition of:
+
+<ResponseField name="data.banner_url" type="string">
+  Profile banner image path (nullable).
+</ResponseField>
+
+Returns `404` if no user with the given username exists.
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url http://localhost:5000/api/profile/user/alex_doe
+```
+
+</CodeGroup>
+
+---
+
+## PUT /api/profile/user/:username
+
+Update a user's profile. Accepts `multipart/form-data` to support avatar and banner image uploads. All body fields are optional — omitted fields preserve their existing values.
+
+### Path parameters
+
+<ParamField path="username" type="string" required>
+  Username of the profile to update.
+</ParamField>
+
+### Request body (multipart/form-data)
+
+<ParamField body="name" type="string">
+  Updated first name. Max 100 characters.
+</ParamField>
+
+<ParamField body="surname" type="string">
+  Updated last name. Max 100 characters.
+</ParamField>
+
+<ParamField body="bio" type="string">
+  Updated profile biography.
+</ParamField>
+
+<ParamField body="school_id" type="number">
+  Updated school ID.
+</ParamField>
+
+<ParamField body="class" type="string">
+  Updated class or form. Max 45 characters.
+</ParamField>
+
+<ParamField body="subjects" type="string[]">
+  Updated subjects array.
+</ParamField>
+
+<ParamField body="avatar" type="file">
+  New avatar image. Replaces the existing avatar. Omit to keep the current avatar.
+</ParamField>
+
+<ParamField body="banner" type="file">
+  New banner image. Replaces the existing banner. Omit to keep the current banner.
+</ParamField>
+
+<ParamField body="remove_avatar" type="string">
+  Pass `"true"` to clear the current avatar without uploading a replacement.
+</ParamField>
+
+<ParamField body="remove_banner" type="string">
+  Pass `"true"` to clear the current banner without uploading a replacement.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  `"Profile updated successfully"`
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Updated user record: `id`, `name`, `surname`, `username`, `email`, `avatar_url`, `banner_url`, `bio`, `role`, `class`, `subjects`, `school_id`, `updated_at`.
+</ResponseField>
+
+Returns `404` if no user with the given username exists.
+
+<CodeGroup>
+
+```bash cURL (update bio and avatar)
+curl --request PUT \
+  --url http://localhost:5000/api/profile/user/alex_doe \
+  --header 'Content-Type: multipart/form-data' \
+  --form 'bio=Computer Science student at Warsaw Tech.' \
+  --form 'avatar=@/path/to/avatar.jpg'
+```
+
+```bash cURL (remove avatar)
+curl --request PUT \
+  --url http://localhost:5000/api/profile/user/alex_doe \
+  --header 'Content-Type: multipart/form-data' \
+  --form 'remove_avatar=true'
+```
+
+</CodeGroup>
+
+---
+
+## GET /api/profile/search
+
+Search for users by name, surname, or username. Returns up to 20 results. When `currentUserId` is provided, each result includes relationship fields.
+
+### Query parameters
+
+<ParamField query="q" type="string" required>
+  Search query string. Matched case-insensitively against `name`, `surname`, and `username`.
+</ParamField>
+
+<ParamField query="currentUserId" type="number">
+  ID of the requesting user. When provided, the requesting user is excluded from results and each result includes `isFollowing`, `isFollower`, and `isFriend` fields.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="data" type="object[]">
+  <Expandable title="user result object">
+    <ResponseField name="id" type="number">User ID.</ResponseField>
+    <ResponseField name="name" type="string">First name.</ResponseField>
+    <ResponseField name="surname" type="string">Last name.</ResponseField>
+    <ResponseField name="username" type="string">Username.</ResponseField>
+    <ResponseField name="avatar_url" type="string">Avatar path (nullable).</ResponseField>
+    <ResponseField name="role" type="string">User role.</ResponseField>
+    <ResponseField name="isFollowing" type="boolean">Only present when `currentUserId` is supplied.</ResponseField>
+    <ResponseField name="isFollower" type="boolean">Only present when `currentUserId` is supplied.</ResponseField>
+    <ResponseField name="isFriend" type="boolean">Only present when `currentUserId` is supplied.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+An empty `q` returns an empty array without error.
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url 'http://localhost:5000/api/profile/search?q=alex&currentUserId=7'
+```
+
+</CodeGroup>
+
+---
+
+## GET /api/profile/:userId/posts
+
+Retrieve all posts authored by a user, ordered by creation date (newest first).
+
+Visibility rules:
+- If `currentUserId` equals `userId`, all posts including private ones are returned.
+- Otherwise, only `public`, `group`, and `friends` posts are returned.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  ID of the user whose posts to retrieve.
+</ParamField>
+
+### Query parameters
+
+<ParamField query="currentUserId" type="number">
+  ID of the requesting user. Controls visibility filtering and personalised like/save state.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="posts" type="object[]">
+  Array of post objects. Same shape as the feed response from `GET /api/posts`, including `attachments`, `liked`, and `is_saved`.
+</ResponseField>
+
+---
+
+## GET /api/profile/:userId/saved-posts
+
+Retrieve all posts saved by a user, ordered by save date (newest first). All returned posts have `is_saved: true`.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  ID of the user whose saved posts to retrieve.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="posts" type="object[]">
+  Array of post objects with `attachments` and `liked` fields. `is_saved` is always `true`.
+</ResponseField>
+
+<Note>
+  Only call this endpoint for the currently authenticated user. There is no server-side ownership check — the frontend is responsible for guarding access.
+</Note>
+
+---
+
+## POST /api/profile/:userId/follow
+
+Follow a user. Prevents duplicate follows and self-follows. Triggers a real-time follow notification to the target user.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  ID of the user to follow.
+</ParamField>
+
+### Request body
+
+<ParamField body="currentUserId" type="number" required>
+  ID of the user initiating the follow.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  `"User followed successfully"`
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="properties">
+    <ResponseField name="userId" type="string">ID of the followed user.</ResponseField>
+    <ResponseField name="isFollowing" type="boolean">`true`.</ResponseField>
+    <ResponseField name="followersCount" type="number">Updated follower count for the target user.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+Returns `400` if the user is already followed or if `currentUserId` equals `userId`.
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url http://localhost:5000/api/profile/42/follow \
+  --header 'Content-Type: application/json' \
+  --data '{ "currentUserId": 7 }'
+```
+
+</CodeGroup>
+
+---
+
+## DELETE /api/profile/:userId/follow
+
+Unfollow a user. Also removes the corresponding follow notification from the target user's feed.
+
+### Path parameters
+
+<ParamField path="userId" type="number" required>
+  ID of the user to unfollow.
+</ParamField>
+
+### Request body
+
+<ParamField body="currentUserId" type="number" required>
+  ID of the user initiating the unfollow.
+</ParamField>
+
+### Response `200`
+
+<ResponseField name="success" type="boolean">
+  `true` on success.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  `"User unfollowed successfully"`
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  <Expandable title="properties">
+    <ResponseField name="userId" type="string">ID of the unfollowed user.</ResponseField>
+    <ResponseField name="isFollowing" type="boolean">`false`.</ResponseField>
+    <ResponseField name="followersCount" type="number">Updated follower count for the target user.</ResponseField>
+  </Expandable>
+</ResponseField>
+
+Returns `400` if the follow relationship does not exist.
+
+<CodeGroup>
+
+```bash cURL
+curl --request DELETE \
+  --url http://localhost:5000/api/profile/42/follow \
+  --header 'Content-Type: application/json' \
+  --data '{ "currentUserId": 7 }'
+```
+
+</CodeGroup>

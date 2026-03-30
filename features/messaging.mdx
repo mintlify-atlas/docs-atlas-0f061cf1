@@ -1,0 +1,53 @@
+---
+title: "Direct Messaging"
+description: "Real-time one-on-one chat with file attachment support"
+---
+
+Direct messaging lets you have private, real-time conversations with any Novaleo user. Messages support text and file attachments, and conversations are delivered instantly via Socket.IO.
+
+## How to start a conversation
+
+<Steps>
+  <Step title="Open Messages">
+    Navigate to the Messages page from the sidebar or top navigation.
+  </Step>
+  <Step title="Find a contact">
+    Your existing conversations appear in the contact list. To message someone new, search for their profile and open a chat from their profile page.
+  </Step>
+  <Step title="Send a message">
+    Type your message in the composer. Attach up to 5 files using the paperclip icon, then press **Send**. The message is delivered in real time if the recipient is online.
+  </Step>
+  <Step title="Mark as read">
+    Messages are marked as read automatically when you open the conversation. You can also trigger this manually.
+  </Step>
+</Steps>
+
+<Note>
+  Real-time delivery requires both users to be connected to the Socket.IO server. When you open the app, your client emits a `register_user` event with your user ID to join your personal room. Messages sent while you are offline are queued and delivered the next time you connect.
+</Note>
+
+## Message actions
+
+- **Edit** — You can edit the text of any message you have sent. The message is updated in place for both users.
+- **Delete** — Deleting a message performs a soft delete. The message is hidden but not permanently removed from the database.
+- **Clear conversation** — You can clear your entire conversation history with a contact. This affects your view only.
+
+## API reference
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/messages/contacts/:userId` | List all contacts with recent conversation data |
+| `GET` | `/api/messages/history/:userId/:contactId` | Fetch message history between two users |
+| `POST` | `/api/messages/send` | Send a message (`multipart/form-data`, up to 5 files) |
+| `PUT` | `/api/messages/read/:userId/:contactId` | Mark all messages from a contact as read |
+| `PUT` | `/api/messages/clear/:userId/:contactId` | Clear the full conversation |
+| `PUT` | `/api/messages/:messageId` | Edit a message |
+| `DELETE` | `/api/messages/:messageId` | Soft-delete a message |
+
+## File attachments
+
+Each message supports up to 5 file attachments sent as `multipart/form-data`. Supported file types include images, PDFs, videos, audio files, and documents. All uploads are scanned by ClamAV before being stored.
+
+<Warning>
+  Files are validated server-side. Uploads that fail the ClamAV scan are rejected and the message is not delivered.
+</Warning>

@@ -1,97 +1,65 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "Welcome to Novaleo"
+description: "A social media platform built for students and educators to connect, collaborate, and share academic resources."
 ---
 
-## Setting up
+Novaleo is a full-stack social platform designed specifically for the academic community. Students and teachers can post to school-scoped or global feeds, chat in real time, collaborate in study groups, and build a shared resource library — all in one place.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get Novaleo running locally in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Architecture" icon="sitemap" href="/architecture">
+    Understand the full-stack structure
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Core Features" icon="stars" href="/features/feed">
+    Explore what Novaleo can do
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api/overview">
+    Browse every endpoint and real-time event
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What you can do with Novaleo
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="Social Feed" icon="newspaper" href="/features/feed">
+    Post updates, share files, like and comment — scoped to your school or the global community
+  </Card>
+  <Card title="Study Groups" icon="users" href="/features/groups">
+    Create groups with channels, group chat, member roles, and event scheduling
+  </Card>
+  <Card title="Direct Messaging" icon="message" href="/features/messaging">
+    Real-time one-on-one chat with file attachment support
+  </Card>
+  <Card title="Resource Library" icon="folder-open" href="/features/resources">
+    Save and access file attachments shared across posts
+  </Card>
+  <Card title="Notifications" icon="bell" href="/features/notifications">
+    Stay informed with real-time push notifications via Socket.IO
+  </Card>
+  <Card title="User Profiles" icon="circle-user" href="/guides/profile-setup">
+    Customizable profiles with avatar, banner, achievements, and follow system
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Get started
 
-## Need inspiration?
+<Steps>
+  <Step title="Set up the backend">
+    Configure your PostgreSQL database and environment variables, then start the Express server.
+  </Step>
+  <Step title="Start the frontend">
+    Install dependencies for the React app and run the development server.
+  </Step>
+  <Step title="Register an account">
+    Create an account, pick your school and subjects, and complete your profile setup.
+  </Step>
+  <Step title="Start connecting">
+    Follow other students, join study groups, post to the feed, and share resources.
+  </Step>
+</Steps>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  Novaleo requires Node.js 18+, PostgreSQL 14+, and (optionally) ClamAV for file scanning.
+</Note>
